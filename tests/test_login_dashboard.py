@@ -19,6 +19,14 @@ class LoginDashboardTest(unittest.TestCase):
         self.client = self.app.test_client()
         seed_users(self.database)
 
+    def test_vercel_requires_environment_secrets_instead_of_files(self):
+        from unittest import mock
+        with mock.patch.dict("os.environ", {"VERCEL": "1", "SUPABASE_DB_URL": "", "SECRET_KEY": ""}):
+            with self.assertRaisesRegex(RuntimeError, "SECRET_KEY dan SUPABASE_DB_URL"):
+                create_app()
+        with mock.patch.dict("os.environ", {"SECRET_KEY": "kunci-uji-dari-environment"}):
+            self.assertEqual(create_app(self.database).secret_key, "kunci-uji-dari-environment")
+
     def test_logo_and_favicon_on_public_and_internal_pages(self):
         assets = ("img/logo/sibantu-mark.svg", "img/logo/favicon.svg", "img/logo/apple-touch-icon.png")
         for path in ("/login", "/dashboard"):

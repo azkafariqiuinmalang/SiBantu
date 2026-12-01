@@ -83,11 +83,26 @@ Kasus `GB-SIM-MLG-001` sudah ada di Supabase: **Gedangan, Sumbermanjing Wetan, D
 
 Untuk membuat contoh ini pada database lain, jalankan `python -m flask --app app seed-malang-simulation`. Perintah idempoten dan tidak mereset penilaian yang sudah diisi. Proyek Supabase saat ini sudah diisi, sehingga cukup mulai ulang aplikasi.
 
+Untuk demo, `python -m flask --app app seed-demo-assessments` mengisi penilaian **contoh** ketiga aktor pada ronde aktif kasus SIMULASI (ADR-029). Perintah menolak bila sudah ada draf atau penilaian aktor, tidak menimpa apa pun, dan tidak mengesahkan rekomendasi. Di Supabase, ronde 3 sudah diisi pada 1 Desember 2026; hasil Borda contoh: Sumbermanjing Wetan, Tirtoyudo, Dampit, Gedangan.
+
 Pengujian: `python -m unittest discover -s tests -v`.
 
 Pengujian mencakup autentikasi, pencabutan sesi, pengelolaan akun, migrasi, pendataan, peta, dan regresi perhitungan. Browser otomatis belum dapat dijalankan pada lingkungan agent; tampilan desktop/mobile belum diverifikasi secara visual.
 
 **Status:** demo pendataan, verifikasi, dan penilaian untuk prototipe UAS. **Bahasa produk:** Indonesia.
+
+## Deploy ke Vercel
+
+SiBantu siap dijalankan sebagai Python Serverless Function di Vercel (`api/index.py`, `vercel.json`). Semua permintaan diarahkan ke aplikasi Flask; file statis tetap dilayani Flask.
+
+1. Pada proyek Vercel, isi **Environment Variables** (Production):
+   - `SUPABASE_DB_URL`: URI PostgreSQL Supabase, sama seperti di `.env` lokal. Disarankan **Session pooler** (port 5432); koneksi sudah mematikan prepared statement sehingga pooler aman dipakai.
+   - `SECRET_KEY`: teks acak panjang, misalnya hasil `python -c "import secrets; print(secrets.token_hex(32))"`. Jangan memakai isi `instance/session.key`.
+   - `COOKIE_SECURE` = `1` (di Vercel cookie aman juga diaktifkan otomatis).
+2. **Framework Preset**: `Other`. Build/Output command dibiarkan kosong; Vercel memasang `requirements.txt` sendiri.
+3. Push ke branch `main` atau klik **Redeploy**.
+
+Di Vercel sistem file bersifat read-only, sehingga aplikasi **tidak** menulis `instance/session.key` maupun SQLite. Bila `SECRET_KEY` atau `SUPABASE_DB_URL` kosong, aplikasi berhenti dengan pesan yang menyebut variabel yang perlu diisi (lihat log fungsi di Vercel). Folder `laporan/`, `tests/`, dan dokumen tidak ikut diunggah (`.vercelignore`). Akses pertama setelah lama tidak dipakai bisa memerlukan beberapa detik (cold start).
 
 ## Dokumen yang menjadi sumber kebenaran
 1. [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md): tujuan, konteks, cakupan dan istilah.

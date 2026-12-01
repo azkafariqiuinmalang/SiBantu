@@ -133,3 +133,61 @@ class SimulationTest(unittest.TestCase):
             self.assertEqual(db.execute("SELECT snapshot,locked_at,finalized_at FROM decision_rounds").fetchone(),(snapshot,"original","final"))
             self.assertEqual(db.execute("SELECT role,choices,revision,submitted_at,result FROM round_assessments").fetchone(),("bpbd","[]",3,"sent","{}"))
             self.assertEqual(db.execute("SELECT snapshot FROM assessment_round").fetchone()[0],snapshot)
+
+
+class DemoAssessmentTest(unittest.TestCase):
+    def setUp(self):
+        temporary=tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.database=Path(temporary.name)/"demo.sqlite3"
+        self.app=create_app(self.database)
+        seed_users(self.database)
+        self.client=self.app.test_client()
+        self.runner=self.app.test_cli_runner()
+        result=self.runner.invoke(args=["seed-malang-simulation"])
+        self.assertEqual(result.exit_code,0,result.output)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.case_id=db.execute("SELECT id FROM disaster_cases WHERE case_code='GB-SIM-MLG-001'").fetchone()[0]
+            self.round_id=db.execute("SELECT id FROM decision_rounds WHERE case_id=? ORDER BY id DESC",(self.case_id,)).fetchone()[0]
+
+    def rows(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            db.row_factory=sqlite3.Row
+            assessments=[dict(row) for row in db.execute("SELECT * FROM round_assessments WHERE round_id=? ORDER BY role",(self.round_id,))]
+            record=dict(db.execute("SELECT * FROM decision_rounds WHERE id=?",(self.round_id,)).fetchone())
+        return assessments,record
+
+    def test_seeds_three_consistent_assessments_and_group_result_without_finalizing(self):
+        result=self.runner.invoke(args=["seed-demo-assessments"])
+        self.assertEqual(result.exit_code,0,result.output)
+        assessments,record=self.rows()
+        self.assertEqual([row["role"] for row in assessments],["bpbd","lapangan","sosial"])
+        for row in assessments:
+            self.assertTrue(row["submitted_at"])
+            self.assertEqual(len(json.loads(row["choices"])),15)
+            self.assertLessEqual(json.loads(row["result"])["ahp"]["cr"],0.10)
+        group=json.loads(record["group_result"])
+        self.assertEqual(sorted(row["code"] for row in group),sorted(d["code"] for d in json.loads(record["snapshot"])["districts"]))
+        self.assertIsNone(record["finalized_at"])
+        before=(assessments,record)
+        again=self.runner.invoke(args=["seed-demo-assessments"])
+        self.assertEqual(again.exit_code,0,again.output)
+        self.assertIn("tidak ada yang diubah",again.output)
+        self.assertEqual(self.rows(),before)
+        login(self.client,"sosial")
+        page=self.client.get(f"/hasil?round_id={self.round_id}").get_data(as_text=True)
+        self.assertIn("Prioritas 1 rekomendasi kelompok",page)
+        self.assertIn("3 dari 3 penilaian dikirim",page)
+
+    def test_refuses_to_overwrite_existing_actor_input(self):
+        token=login(self.client,"bpbd")
+        response=self.client.post(f"/penilaian/bpbd?round_id={self.round_id}",data=dict(
+            token=token,round_id=str(self.round_id),revision="0",action="draft",pair_0="3"))
+        self.assertEqual(response.status_code,303)
+        result=self.runner.invoke(args=["seed-demo-assessments"])
+        self.assertNotEqual(result.exit_code,0)
+        self.assertIn("tidak menimpanya",result.output)
+        assessments,record=self.rows()
+        self.assertEqual(len(assessments),1)
+        self.assertIsNone(assessments[0]["submitted_at"])
+        self.assertIsNone(record["group_result"])

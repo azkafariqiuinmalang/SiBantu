@@ -1,0 +1,11 @@
+# Tidak dibutuhkan saat aplikasi berjalan di Vercel
+laporan/
+tests/
+docs/
+design-system/
+instance/
+.hallmark/
+.claude/
+__pycache__/
+*.sqlite3
+JALANKAN_SIBANTU.bat

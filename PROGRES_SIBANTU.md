@@ -12,6 +12,13 @@
 - Teks meta yang dipisah titik tengah diganti kalimat biasa. Eyebrow dihapus dan isinya dipindah ke paragraf.
 - 35 pengujian Python dan 7 pengujian JavaScript lulus. Diperiksa di browser (SQLite sementara dan seed SIMULASI, bukan Supabase) pada 1440 dan 375 piksel: login, dashboard dengan mode peta terdampak dan prioritas, Pendataan (BPBD dan Koordinator), Penilaian AHP (form dan baca-saja), serta Hasil kelompok. Tidak ada scroll horizontal dan tidak ada error console.
 
+## Penilaian contoh untuk demo (1 Desember 2026)
+
+- Perintah baru `seed-demo-assessments` (ADR-029) mengisi penilaian CONTOH tiga aktor untuk kasus SIMULASI GB-SIM-MLG-001 agar demo langsung memiliki hasil.
+- Persona: Kepala BPBD menekankan jumlah pengungsi (C1 31,1%, CR 0,0022), Koordinator Lapangan menekankan kerusakan hunian dan layanan dasar (C2 dan C4 28,3%, CR 0,0022), Dinas Sosial menekankan kelompok rentan (C3 36,4%, CR 0,0).
+- Sudah dijalankan pada Supabase ronde 3: Borda 1. Sumbermanjing Wetan (10 poin), 2. Tirtoyudo (9), 3. Dampit (7), 4. Gedangan (4). Rekomendasi belum disahkan, sehingga pengesahan oleh Kepala BPBD tetap bisa didemokan. Ronde 2 (arsip) tidak berubah.
+- Perintah menolak menimpa draf/penilaian yang sudah ada dan tidak mengubah apa pun bila sudah lengkap. 38 pengujian Python lulus.
+
 ## Peningkatan tampilan (1 Desember 2026)
 
 - Dashboard: stepper **Alur keputusan** lima tahap dari data kejadian dan meter tiga segmen untuk progres penilaian DM.

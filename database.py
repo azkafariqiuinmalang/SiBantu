@@ -34,6 +34,8 @@ class PostgresConnection:
         self.connection = psycopg.connect(
             url, row_factory=dict_row, connect_timeout=10, sslmode="require",
             options="-c search_path=sibantu,public",
+            # Tanpa prepared statement di server: aman bila koneksi lewat pooler Supabase.
+            prepare_threshold=None,
         )
 
     def execute(self, query, args=()):

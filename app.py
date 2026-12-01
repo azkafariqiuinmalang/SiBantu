@@ -41,18 +41,26 @@ def now():
 def create_app(database=None):
     load_environment(ROOT)
     app = Flask(__name__, instance_path=str(ROOT / "instance"))
-    secret_path = ROOT / "instance" / "session.key"
-    secret_path.parent.mkdir(parents=True, exist_ok=True)
-    if not secret_path.exists():
-        try:
-            with secret_path.open("x", encoding="utf-8") as file:
-                file.write(secrets.token_hex(32))
-        except FileExistsError:
-            pass
-    app.secret_key = os.environ.get("SECRET_KEY") or secret_path.read_text(encoding="utf-8").strip()
-    app.config["MAX_CONTENT_LENGTH"] = 16_384
-    app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE") == "1"
+    # Vercel (serverless) memakai sistem file read-only: rahasia sesi dan database wajib dari environment.
+    serverless = bool(os.environ.get("VERCEL")) and database is None
     supabase_url = "" if database is not None else os.environ.get("SUPABASE_DB_URL", "").strip()
+    env_secret = os.environ.get("SECRET_KEY", "").strip()
+    if serverless and not (env_secret and supabase_url):
+        raise RuntimeError("Di Vercel, isi environment variable SECRET_KEY dan SUPABASE_DB_URL pada pengaturan proyek.")
+    if env_secret:
+        app.secret_key = env_secret
+    else:
+        secret_path = ROOT / "instance" / "session.key"
+        secret_path.parent.mkdir(parents=True, exist_ok=True)
+        if not secret_path.exists():
+            try:
+                with secret_path.open("x", encoding="utf-8") as file:
+                    file.write(secrets.token_hex(32))
+            except FileExistsError:
+                pass
+        app.secret_key = secret_path.read_text(encoding="utf-8").strip()
+    app.config["MAX_CONTENT_LENGTH"] = 16_384
+    app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE") == "1" or serverless
     if supabase_url and not supabase_url.startswith(("postgresql://", "postgres://")):
         raise RuntimeError("SUPABASE_DB_URL harus berupa URI PostgreSQL dari panel Connect Supabase.")
     db_path = Path(database or os.environ.get("GDSS_DB_PATH") or ROOT / "instance" / "assessment.sqlite3")
@@ -62,7 +70,8 @@ def create_app(database=None):
     def connect():
         return closing(PostgresConnection(supabase_url) if supabase_url else sqlite_connection(db_path))
 
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if not supabase_url:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
     with connect() as db, db:
         migrate(db, ROOT, SCHEMA)
         existing = db.execute("SELECT algorithm_version FROM assessment_round WHERE id = 1").fetchone()

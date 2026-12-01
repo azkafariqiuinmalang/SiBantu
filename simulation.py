@@ -1,14 +1,22 @@
-"""Contoh Malang Raya yang eksplisit fiktif, idempoten, tanpa penilaian aktor otomatis."""
+"""Contoh Malang Raya yang eksplisit fiktif dan idempoten.
+
+Penilaian aktor tidak pernah diisi otomatis oleh seed-malang-simulation. Atas permintaan
+pengguna (1 Desember 2026, ADR-029), perintah terpisah seed-demo-assessments dapat mengisi
+penilaian CONTOH tiga aktor untuk kasus SIMULASI agar demo memiliki hasil, tanpa menimpa
+penilaian yang sudah ada dan tanpa mengesahkan rekomendasi.
+"""
 
 import json
 from datetime import datetime, timezone
+from fractions import Fraction
+from math import log
 from pathlib import Path
 
 import click
 
 from dashboard import district_catalog
 from database import insert_id
-from decision_engine import VERSION, demo_snapshot
+from decision_engine import PAIRS, SCALE, VERSION, ahp, borda, demo_snapshot, topsis
 from fieldwork import FIELDS, read_observations, time_field
 from rounds import open_round
 
@@ -100,6 +108,65 @@ def upgrade_distance_simulation(db,case,data):
                    (report_id,now))
 
 
+# Persona SIMULASI untuk demo (bobot relatif C1..C6). Hanya dipakai untuk menyusun 15 jawaban
+# skala Saaty; bobot akhir tetap dihitung AHP dari jawaban tersebut.
+DEMO_PERSONAS = {
+    "bpbd": ("Operasional: jumlah pengungsi", [30, 20, 15, 15, 10, 10]),
+    "lapangan": ("Kondisi fisik lapangan: kerusakan hunian dan layanan dasar", [15, 30, 10, 25, 10, 10]),
+    "sosial": ("Perlindungan kelompok rentan", [20, 10, 35, 10, 15, 10]),
+}
+
+
+def persona_choices(weights):
+    """Nilai Saaty terdekat (skala log) dengan rasio bobot persona untuk 15 pasangan."""
+    options = [Fraction(value) for value in SCALE]
+    return [str(min(options, key=lambda value: (abs(log(float(value) * weights[j] / weights[i])), value)))
+            for i, j in PAIRS]
+
+
+def seed_demo_assessments(db):
+    """Isi penilaian CONTOH tiga aktor pada ronde aktif kasus SIMULASI.
+
+    Mengembalikan (round_id, dibuat). Ditolak bila kasus bukan simulasi, ronde arsip atau sudah
+    disahkan, atau sudah ada draf/penilaian sebagian. Bila ketiga penilaian sudah lengkap, tidak
+    mengubah apa pun.
+    """
+    from auth import ROLES
+    data = simulation_data()
+    case = db.execute("SELECT * FROM disaster_cases WHERE case_code=?", (data["case_code"],)).fetchone()
+    if case is None:
+        raise ValueError("Kasus simulasi belum ada. Jalankan seed-malang-simulation terlebih dahulu.")
+    if not case["is_simulation"]:
+        raise ValueError("Penilaian contoh hanya boleh untuk kejadian berlabel SIMULASI.")
+    record = db.execute("SELECT * FROM decision_rounds WHERE case_id=? ORDER BY id DESC LIMIT 1", (case["id"],)).fetchone()
+    if record is None or record["algorithm_version"] != VERSION:
+        raise ValueError("Ronde aktif versi terbaru belum tersedia untuk kasus simulasi.")
+    if record["finalized_at"]:
+        raise ValueError("Ronde sudah disahkan; penilaian tidak diubah.")
+    rows = db.execute("SELECT role,submitted_at FROM round_assessments WHERE round_id=?", (record["id"],)).fetchall()
+    if len(rows) == len(ROLES) and all(row["submitted_at"] for row in rows):
+        return record["id"], False
+    if rows:
+        raise ValueError("Sudah ada draf atau penilaian aktor pada ronde ini; penilaian contoh tidak menimpanya.")
+    districts = json.loads(record["snapshot"])["districts"]
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    results = []
+    for role in ROLES:
+        choices = persona_choices(DEMO_PERSONAS[role][1])
+        preview = ahp(choices)
+        if not preview["valid"]:
+            raise ValueError(f"Persona {role} menghasilkan CR di atas 0,10.")
+        result = dict(ahp=preview, topsis=topsis(districts, preview["weights"]))
+        results.append(result)
+        db.execute("INSERT INTO round_assessments(round_id,role,choices,revision,submitted_at,result) VALUES (?,?,?,?,?,?)",
+                   (record["id"], role, json.dumps(choices), 1, now, json.dumps(result)))
+    rankings = [[row["code"] for row in result["topsis"]["rows"]] for result in results]
+    db.execute("UPDATE decision_rounds SET group_result=? WHERE id=?", (json.dumps(borda(districts, rankings)), record["id"]))
+    db.execute("INSERT INTO fieldwork_audit(actor_id,action,entity_type,entity_id,created_at) VALUES ('simulation','SEED_DEMO_ASSESSMENTS','decision_round',?,?)",
+               (record["id"], now))
+    return record["id"], True
+
+
 def register_simulation(app,connect):
     @app.cli.command("seed-malang-simulation")
     def seed_command():
@@ -109,3 +176,17 @@ def register_simulation(app,connect):
             case_id,round_id,created = seed_simulation(db)
         click.echo(f"Simulasi {'dibuat' if created else 'sudah tersedia'}: kejadian {case_id}, ronde {round_id}.")
         click.echo("Empat kecamatan siap dinilai. Penilaian ketiga aktor tidak diisi otomatis.")
+
+    @app.cli.command("seed-demo-assessments")
+    def seed_demo_command():
+        """Isi penilaian CONTOH tiga aktor untuk kasus SIMULASI (demo); tidak menimpa dan tidak mengesahkan."""
+        try:
+            with connect() as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                round_id, created = seed_demo_assessments(db)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from None
+        if created:
+            click.echo(f"Penilaian contoh tiga aktor disimpan pada ronde {round_id}. Hasil Borda tersedia; pengesahan tetap oleh Kepala BPBD.")
+        else:
+            click.echo(f"Ronde {round_id} sudah berisi tiga penilaian; tidak ada yang diubah.")
