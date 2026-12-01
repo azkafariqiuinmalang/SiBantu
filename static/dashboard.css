@@ -218,3 +218,54 @@
   .ledger-cell h2 { font-size: .8125rem; white-space: normal; }
   .decision-actions { grid-template-columns: 1fr; }
 }
+
+/* ---------- Alur keputusan (stepper tahapan, dihitung dari data kejadian) ---------- */
+.flow { margin: 0 0 1.5rem; }
+.flow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 .75rem; }
+.flow-step { display: flex; align-items: flex-start; gap: .65rem; min-width: 0; padding-top: .75rem; border-top: 3px solid var(--line); }
+.flow-step.is-done { border-top-color: var(--accent); }
+.flow-step.is-current { border-top-color: var(--text); }
+.flow-index { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--panel); color: var(--muted); font: 600 .8125rem/1 var(--font-mono); }
+.is-done .flow-index { background: var(--accent); border-color: var(--accent-hover); color: var(--accent-ink); }
+.is-current .flow-index { border: 2px solid var(--text); color: var(--text); background: var(--panel); }
+.flow-text { display: grid; gap: .1rem; min-width: 0; }
+.flow-text strong { font-size: .9375rem; font-weight: 600; line-height: 1.3; color: var(--text); }
+.flow-text small { font-size: .8125rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.is-todo .flow-text strong { color: var(--muted); font-weight: 500; }
+.is-current .flow-text small { color: var(--text); }
+
+/* ---------- Meter 3 pengambil keputusan ---------- */
+.actor-meter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: .35rem 0 .65rem; }
+.actor-meter span { height: 6px; border-radius: 2px; background: var(--panel-3); }
+.actor-meter span.is-done { background: var(--ok); }
+.role-status .status-chip { display: inline-flex; width: fit-content; margin-top: .35rem; }
+
+/* ---------- Hasil kelompok: putusan, poin Borda, angka rata kanan ---------- */
+.verdict { display: grid; gap: .15rem; margin: 1rem 0 1.25rem; padding: 1rem 1.25rem 1.1rem; background: var(--panel); border: 1px solid var(--text); border-left: 6px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow-lift); }
+.verdict-label { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--muted); }
+.verdict-name { margin: 0; font: 600 clamp(1.5rem, 2.4vw, 2rem)/1.15 var(--font-display); letter-spacing: -.02em; color: var(--text); }
+.verdict-meta { margin: .25rem 0 0; font-size: .9375rem; color: var(--ink-2); max-width: 70ch; }
+.verdict-meta .figure { font-weight: 600; color: var(--text); }
+th.num, td.num { text-align: right; }
+td.rank { color: var(--muted); }
+.borda-table tr.top-rank, .panel table tr.top-rank { background: var(--accent-soft); }
+tr.top-rank td.rank { color: var(--text); font-weight: 700; }
+.total-col { min-width: 13rem; }
+.points { display: inline-flex; align-items: center; gap: .65rem; width: 100%; }
+.points-track { flex: 1; min-width: 5rem; height: 8px; border-radius: 2px; background: var(--panel-3); overflow: hidden; }
+.points-fill { display: block; height: 100%; background: var(--accent); }
+.points strong { min-width: 2ch; text-align: right; }
+
+@media (max-width: 64rem) {
+  .flow ol { grid-template-columns: 1fr; gap: 0; }
+  .flow-step { padding: .55rem 0 .55rem .75rem; border-top: 0; border-left: 3px solid var(--line); align-items: center; }
+  .flow-step.is-done { border-left-color: var(--accent); }
+  .flow-step.is-current { border-left-color: var(--text); }
+  .flow-text { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .75rem; }
+  .flow-text small { text-align: right; }
+}
+@media (max-width: 30rem) {
+  .flow-text { grid-template-columns: 1fr; gap: 0; }
+  .flow-text small { text-align: left; }
+  .total-col { min-width: 9rem; }
+}

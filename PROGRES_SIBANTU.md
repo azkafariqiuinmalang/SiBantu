@@ -12,6 +12,13 @@
 - Teks meta yang dipisah titik tengah diganti kalimat biasa. Eyebrow dihapus dan isinya dipindah ke paragraf.
 - 35 pengujian Python dan 7 pengujian JavaScript lulus. Diperiksa di browser (SQLite sementara dan seed SIMULASI, bukan Supabase) pada 1440 dan 375 piksel: login, dashboard dengan mode peta terdampak dan prioritas, Pendataan (BPBD dan Koordinator), Penilaian AHP (form dan baca-saja), serta Hasil kelompok. Tidak ada scroll horizontal dan tidak ada error console.
 
+## Peningkatan tampilan (1 Desember 2026)
+
+- Dashboard: stepper **Alur keputusan** lima tahap dari data kejadian dan meter tiga segmen untuk progres penilaian DM.
+- Hasil kelompok: kartu putusan prioritas 1, batang poin Borda, angka rata kanan, sorotan peringkat 1 di tabel Borda dan TOPSIS, serta chip status pengambil keputusan.
+- Halaman kejadian: label simulasi tidak lagi ganda (badge dihapus, catatan SIMULASI tetap).
+- Tidak ada perubahan rumus, data, atau rute. 36 pengujian Python lulus; diperiksa di browser pada 1440 dan 375 piksel tanpa scroll horizontal.
+
 ## Logo SiBantu (25 November 2026)
 
 - Logo "Tangan yang Menjadi Atap": dua tangan yang ujung jarinya bertemu membentuk atap di atas keluarga, dengan titik gempa kecil di bawah garis tanah. Berkas SVG/PNG, favicon, dan filosofi ada di `static/img/logo/`.

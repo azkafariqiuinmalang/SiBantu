@@ -36,7 +36,7 @@
         {% for key, label in roles.items() %}
           <div class="role-status">
             <strong>{{ label }}</strong>
-            <span class="{{ 'complete' if key in results else '' }}">{{ 'Dikirim' if key in results else 'Draf' if key in assessments else 'Belum diisi' }}</span>
+            <span class="status-chip {{ 'verified complete' if key in results else 'draft' if key in assessments else 'unregistered' }}">{{ 'Dikirim' if key in results else 'Draf' if key in assessments else 'Belum diisi' }}</span>
           </div>
         {% endfor %}
       </div>
@@ -163,11 +163,11 @@
         {% if result.identical %}<p>Seluruh alternatif identik. Nilai preferensi ditetapkan 0,5.</p>{% endif %}
         {% if result.zero_columns %}<p>Kolom bernilai nol: {{ result.zero_columns | join(', ') }}.</p>{% endif %}
         <div class="table-wrap"><table>
-          <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th><th scope="col">D+</th>
-            <th scope="col">D−</th><th scope="col">Preferensi</th></tr></thead>
-          <tbody>{% for row in result.rows %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.name }}</th>
-            <td>{{ '%.5f' | format(row.positive) }}</td><td>{{ '%.5f' | format(row.negative) }}</td>
-            <td>{{ '%.5f' | format(row.score) }}{% if row.tied %} <small>(seri skor)</small>{% endif %}</td>
+          <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th><th scope="col" class="num">D+</th>
+            <th scope="col" class="num">D−</th><th scope="col" class="num">Preferensi</th></tr></thead>
+          <tbody>{% for row in result.rows %}<tr class="{{ 'top-rank' if row.rank == 1 else '' }}"><td class="rank figure">{{ '%02d' | format(row.rank) }}</td><th scope="row">{{ row.name }}</th>
+            <td class="num figure">{{ '%.5f' | format(row.positive) }}</td><td class="num figure">{{ '%.5f' | format(row.negative) }}</td>
+            <td class="num figure"><strong>{{ '%.5f' | format(row.score) }}</strong>{% if row.tied %} <small>(seri skor)</small>{% endif %}</td>
           </tr>{% endfor %}</tbody>
         </table></div>
         <details class="matrix">
@@ -200,14 +200,28 @@
           {% if group %}<span class="badge">{{ 'Disahkan' if record.finalized_at else 'Menunggu pengesahan' }}</span>{% endif %}
         </div>
         {% if group %}
-          <p>Poin tiga pengambil keputusan dijumlahkan dengan bobot setara. Jika total seri, peringkat Kepala BPBD menjadi pemecah seri sementara.</p>
-          <div class="table-wrap"><table>
+          {% set n = group | length %}
+          {% set max_points = 3 * n %}
+          {% set top = group[0] %}
+          {% set firsts = top.points | select('equalto', n) | list | length %}
+          <div class="verdict">
+            <p class="verdict-label">Prioritas 1 rekomendasi kelompok</p>
+            <p class="verdict-name">{{ top.name }}</p>
+            <p class="verdict-meta"><span class="figure">{{ top.total }}</span> dari {{ max_points }} poin Borda. Peringkat 1 menurut {{ firsts }} dari 3 pengambil keputusan.{% if top.tied %} Total seri, urutan diputus dengan peringkat Kepala BPBD.{% endif %}</p>
+          </div>
+          <p>Poin tiga pengambil keputusan dijumlahkan dengan bobot setara: peringkat 1 bernilai {{ n }} poin, peringkat terakhir 1 poin. Jika total seri, peringkat Kepala BPBD menjadi pemecah seri sementara.</p>
+          <div class="table-wrap"><table class="borda-table">
             <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th>
-              {% for label in roles.values() %}<th scope="col">{{ label }}</th>{% endfor %}
-              <th scope="col">Total</th></tr></thead>
-            <tbody>{% for row in group %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.name }}</th>
-              {% for point in row.points %}<td>{{ point }}</td>{% endfor %}
-              <td><strong>{{ row.total }}</strong>{% if row.tied %} <small>(seri)</small>{% endif %}</td>
+              {% for label in roles.values() %}<th scope="col" class="num">{{ label }}</th>{% endfor %}
+              <th scope="col" class="total-col">Total poin</th></tr></thead>
+            <tbody>{% for row in group %}<tr class="{{ 'top-rank' if row.rank == 1 else '' }}"><td class="rank figure">{{ '%02d' | format(row.rank) }}</td><th scope="row">{{ row.name }}</th>
+              {% for point in row.points %}<td class="num figure">{{ point }}</td>{% endfor %}
+              <td class="total-col">
+                <span class="points">
+                  <span class="points-track" aria-hidden="true"><span class="points-fill" style="width: {{ (row.total / max_points * 100) | round(1) }}%"></span></span>
+                  <strong class="figure">{{ row.total }}</strong>
+                </span>{% if row.tied %} <small>(seri)</small>{% endif %}
+              </td>
             </tr>{% endfor %}</tbody>
           </table></div>
           {% if record.finalized_at %}

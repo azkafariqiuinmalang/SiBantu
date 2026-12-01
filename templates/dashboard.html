@@ -39,6 +39,37 @@
     <p class="simulation-note" role="note"><strong>Simulasi.</strong> Data kecamatan dan angka pada kejadian ini digunakan untuk latihan, bukan laporan gempa aktual.</p>
     {% endif %}
 
+    {% if current_case %}
+    {# Alur keputusan: status tiap tahap dihitung dari data kejadian, bukan ditetapkan manual. #}
+    {% set reg = counts.registered %}
+    {% set reported = counts.submitted + counts.verified %}
+    {% set finalized = decision_round and decision_round.finalized %}
+    {% set steps = [
+      ('Kejadian terdaftar', true, current_case.case_code if current_case.case_code else 'Tercatat'),
+      ('Pendataan wilayah', reg > 0 and reported >= reg, (reported ~ '/' ~ reg ~ ' laporan masuk') if reg else 'Belum ada kecamatan'),
+      ('Verifikasi laporan', reg > 0 and counts.verified == reg, (counts.verified ~ '/' ~ reg ~ ' terverifikasi') if reg else 'Menunggu laporan'),
+      ('Penilaian 3 DM', round_ready and submitted == 3, (submitted ~ '/3 aktor mengirim') if round_ready else ('Perlu ronde baru' if decision_round else 'Ronde belum dibuka')),
+      ('Rekomendasi disahkan', finalized, 'Disahkan Kepala BPBD' if finalized else ('Menunggu pengesahan' if round_ready and submitted == 3 else 'Setelah penilaian lengkap')),
+    ] %}
+    {% set ns = namespace(current=none) %}
+    {% for label, done, detail in steps %}{% if not done and ns.current is none %}{% set ns.current = loop.index0 %}{% endif %}{% endfor %}
+    <nav class="flow" aria-label="Alur keputusan kejadian ini">
+      <ol>
+        {% for label, done, detail in steps %}
+        {% set state = 'done' if done else ('current' if loop.index0 == ns.current else 'todo') %}
+        <li class="flow-step is-{{ state }}" {% if state == 'current' %}aria-current="step"{% endif %}>
+          <span class="flow-index" aria-hidden="true">{{ '✓' if done else loop.index }}</span>
+          <span class="flow-text">
+            <strong>{{ label }}</strong>
+            <small>{{ detail }}</small>
+          </span>
+          <span class="visually-hidden">{{ 'selesai' if state == 'done' else ('tahap saat ini' if state == 'current' else 'belum dimulai') }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
+
     <section class="ledger" aria-label="Ringkasan kejadian">
       <div class="ledger-cell">
         <h2>Kecamatan terdampak</h2>
@@ -145,6 +176,7 @@
             <div class="decision-callout"><strong>Pembaruan C6 diperlukan</strong><p>Ronde sebelumnya menjadi arsip. Lengkapi jarak C6 dan verifikasi laporan untuk membuka ronde terbaru.</p><a href="{{ url_for('fieldwork_case',case_id=current_case.id) }}">Lihat kesiapan laporan</a></div>
           {% elif decision_round %}
             <p class="round-line">Ronde {{ decision_round.id }}: {{ decision_round.submitted_count }}/3 aktor sudah menilai</p>
+            <div class="actor-meter" aria-hidden="true">{% for actor in decision_round.actors %}<span class="{{ 'is-done' if actor.submitted else '' }}"></span>{% endfor %}</div>
             <ul class="actor-list">{% for actor in decision_round.actors %}
               <li class="{{ 'done' if actor.submitted else '' }}">{{ actor.name }}<small>{{ 'Sudah mengirim' if actor.submitted else 'Belum mengirim' }}</small></li>
             {% endfor %}</ul>

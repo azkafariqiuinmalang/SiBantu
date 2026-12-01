@@ -100,7 +100,7 @@
     {% elif section == 'case' %}
       <section class="panel">
         <h2>Informasi kejadian</h2>
-        <p><span class="case-code">{{ case.case_code }}</span>, {{ case.regency }}, {{ case.province }}. Kejadian {{ case.incident_at | datetime_display_wib }} {{ simulation(case) }}</p>
+        <p><span class="case-code">{{ case.case_code }}</span>, {{ case.regency }}, {{ case.province }}. Kejadian {{ case.incident_at | datetime_display_wib }}</p>
         <p>Sumber {{ case.information_source }}{% if case.magnitude is not none %}, magnitudo {{ case.magnitude }}{% endif %}</p>
         <p><strong>{{ verified }} dari {{ districts | length }} kecamatan terverifikasi</strong></p>
         {% if case.is_simulation %}<p class="simulation-note">SIMULASI: angka dan proses verifikasi contoh digunakan untuk latihan, bukan laporan kejadian nyata.</p>{% endif %}
