@@ -1,10 +1,140 @@
-# SiBantu
+<p align="center">
+  <img src="static/img/logo/sibantu-logo-1600.png" alt="Logo SiBantu: dua tangan yang membentuk atap di atas sebuah keluarga" width="440">
+</p>
 
-SiBantu (Sistem Informasi Bantuan) adalah prototipe GDSS untuk menentukan prioritas kecamatan penerima bantuan logistik pascagempa.
+<p align="center">
+  <strong>Sistem Pendukung Keputusan Kelompok untuk Prioritas Bantuan Pascagempa</strong><br>
+  Malang Raya: Kabupaten Malang, Kota Malang, dan Kota Batu
+</p>
 
-## Menjalankan SiBantu
+<p align="center">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-0b151f?logo=python&logoColor=white">
+  <img alt="Flask 3" src="https://img.shields.io/badge/Flask-3.x-0b151f?logo=flask&logoColor=white">
+  <img alt="PostgreSQL Supabase" src="https://img.shields.io/badge/PostgreSQL-Supabase-006065?logo=supabase&logoColor=white">
+  <img alt="Deploy Vercel" src="https://img.shields.io/badge/Deploy-Vercel-0b151f?logo=vercel&logoColor=white">
+  <img alt="Status prototipe UAS" src="https://img.shields.io/badge/Status-Prototipe%20UAS-a92321">
+</p>
 
-Jalankan dari folder ini dengan Python 3.10+.
+---
+
+## Daftar isi
+
+- [Tentang SiBantu](#tentang-sibantu)
+- [Fitur utama](#fitur-utama)
+- [Alur keputusan](#alur-keputusan)
+- [Aktor dan kriteria](#aktor-dan-kriteria)
+- [Teknologi](#teknologi)
+- [Menjalankan secara lokal](#menjalankan-secara-lokal)
+- [Simulasi untuk demo](#simulasi-untuk-demo)
+- [Deploy ke Vercel](#deploy-ke-vercel)
+- [Pengujian](#pengujian)
+- [Keamanan dan privasi](#keamanan-dan-privasi)
+- [Dokumentasi proyek](#dokumentasi-proyek)
+- [Atribusi](#atribusi)
+
+## Tentang SiBantu
+
+Setelah gempa bumi, kebutuhan logistik setiap kecamatan berbeda, sementara bantuan terbatas. **SiBantu** (Sistem Informasi Bantuan) membantu tiga pengambil keputusan menentukan **urutan prioritas kecamatan penerima bantuan logistik dasar** secara terukur dan transparan.
+
+Data kondisi wilayah dicatat Koordinator Lapangan dan diverifikasi Kepala BPBD. Setiap pengambil keputusan menilai **kepentingan kriteria** dengan AHP, lalu hasilnya diolah dengan TOPSIS dan digabungkan dengan Borda menjadi rekomendasi kelompok.
+
+> [!IMPORTANT]
+> Keluaran SiBantu adalah **rekomendasi prioritas**, bukan perintah penyaluran otomatis. Sistem tidak memprediksi gempa, tidak menghitung jumlah barang, dan tidak mengatur rute. Seluruh data contoh berlabel **SIMULASI**.
+
+## Fitur utama
+
+| Area | Kemampuan |
+|---|---|
+| **Akses** | Login tiga peran, hash password scrypt, CSRF, pembatasan percobaan login, pencabutan sesi saat password atau status akun berubah |
+| **Pendataan** | Pendaftaran kejadian (waktu WIB), usulan dan persetujuan kecamatan, penugasan, *Tugas saya* untuk koordinator, laporan berversi dengan validasi server |
+| **Verifikasi** | Setujui atau tolak laporan dengan alasan; perbaikan disimpan sebagai versi baru |
+| **Ronde terkunci** | Snapshot data terverifikasi per ronde; ronde lama menjadi arsip baca-saja |
+| **Penilaian AHP** | 15 perbandingan bertahap, langkah urutkan kriteria, perkiraan dari jawaban sebelumnya, dan saran pasangan penyebab CR tinggi; ditolak bila CR > 0,10 |
+| **Hasil kelompok** | TOPSIS per pengambil keputusan, agregasi Borda, kartu prioritas 1, batang poin, pengesahan oleh Kepala BPBD |
+| **Dashboard** | Stepper alur keputusan, peta 41 kecamatan (terdampak, status pendataan, prioritas kelompok), progres tiga penilai |
+| **Audit** | Riwayat akun, aktivitas pendataan, dan input penilaian tersimpan sehingga hasil dapat dihitung ulang |
+
+## Alur keputusan
+
+```mermaid
+flowchart LR
+    A[Kejadian gempa<br>didaftarkan] --> B[Pendataan<br>per kecamatan]
+    B --> C[Verifikasi<br>Kepala BPBD]
+    C --> D[Snapshot ronde<br>dikunci]
+    D --> E1[AHP<br>Kepala BPBD]
+    D --> E2[AHP<br>Koordinator]
+    D --> E3[AHP<br>Dinas Sosial]
+    E1 --> F1[TOPSIS]
+    E2 --> F2[TOPSIS]
+    E3 --> F3[TOPSIS]
+    F1 --> G[Borda<br>kelompok]
+    F2 --> G
+    F3 --> G
+    G --> H[Pengesahan<br>rekomendasi]
+```
+
+1. **AHP**: setiap pengambil keputusan membandingkan 15 pasangan kriteria dengan skala Saaty. Bobot berasal dari eigenvector; penilaian diterima bila `CR = CI / RI ≤ 0,10` (RI = 1,24 untuk n = 6).
+2. **TOPSIS**: snapshot yang sama dinormalisasi, diberi bobot milik masing-masing penilai, lalu diurutkan dengan nilai preferensi `V = D⁻ / (D⁺ + D⁻)`.
+3. **Borda**: peringkat 1 sampai N mendapat N sampai 1 poin; poin ketiga penilai dijumlahkan dengan bobot setara. Bila seri, peringkat Kepala BPBD menjadi pemecah seri.
+
+Rincian rumus dan kasus khusus: [`docs/DECISION_ENGINE.md`](docs/DECISION_ENGINE.md).
+
+## Aktor dan kriteria
+
+| Aktor (peran login) | Tugas | Pengambil keputusan |
+|---|---|---|
+| Kepala BPBD (`bpbd`) | Mendaftarkan kejadian, menyetujui kecamatan, menugaskan, memverifikasi laporan, mengelola akun, mengesahkan rekomendasi | DM1, pemecah seri |
+| Koordinator Lapangan (`lapangan`) | Mengusulkan kecamatan, mengisi dan memperbaiki laporan kondisi wilayah | DM2 |
+| Perwakilan Dinas Sosial (`sosial`) | Membaca kondisi dan kebutuhan wilayah | DM3 |
+
+| Kode | Kriteria | Sifat | Satuan |
+|---|---|---|---|
+| C1 | Jumlah pengungsi yang membutuhkan bantuan | Benefit | orang |
+| C2 | Tingkat kerusakan hunian | Benefit | skor 1–5 |
+| C3 | Proporsi pengungsi kelompok rentan | Benefit | % |
+| C4 | Tingkat gangguan fasilitas kebutuhan dasar | Benefit | skor 1–5 |
+| C5 | Kecukupan logistik lokal | Cost | % |
+| C6 | Jarak posko induk ke titik gempa | Benefit | km |
+
+Kriteria versi 2.0 berlaku untuk laporan dan ronde baru. Ronde versi 1.0 (C6 dalam jam) disimpan sebagai arsip dan tidak dikonversi.
+
+## Teknologi
+
+| Lapisan | Pilihan |
+|---|---|
+| Backend | Python 3.10+, Flask 3, templat Jinja |
+| Basis data | PostgreSQL Supabase (schema privat `sibantu`, 14 tabel, migrasi versi 6); SQLite untuk pengembangan dan pengujian |
+| Antarmuka | HTML, CSS, dan JavaScript tanpa framework; tema terang "Lembar Survei"; peta canvas dari GeoJSON lokal |
+| Hosting | Vercel (Python Serverless Function) |
+
+<details>
+<summary><strong>Struktur folder</strong></summary>
+
+```text
+UAS/
+├── app.py              # factory create_app, rute penilaian dan hasil
+├── auth.py             # login, sesi, CLI akun
+├── accounts.py         # pengelolaan pengguna dan password
+├── fieldwork.py        # kejadian, kecamatan, penugasan, laporan, verifikasi
+├── rounds.py           # pembukaan ronde dan snapshot
+├── dashboard.py        # dashboard dan API peta
+├── decision_engine.py  # AHP, TOPSIS, Borda (fungsi murni)
+├── simulation.py       # data simulasi dan penilaian contoh
+├── database.py         # koneksi SQLite/PostgreSQL dan migrasi
+├── api/index.py        # entry point Vercel
+├── migrations/         # migrasi skema bernomor
+├── templates/          # halaman Jinja
+├── static/             # CSS, JavaScript, logo, foto
+├── data/               # batas 41 kecamatan Malang Raya
+├── examples/           # data fiktif dan fixture AHP
+├── tests/              # pengujian Python dan JavaScript
+└── docs/               # dokumen produk dan teknis
+```
+</details>
+
+## Menjalankan secara lokal
+
+**Prasyarat:** Python 3.10 atau lebih baru.
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -12,120 +142,125 @@ $env:GDSS_PORT = '5050'
 python app.py
 ```
 
-Buka http://127.0.0.1:5050/login atau jalankan `JALANKAN_SIBANTU.bat`. Tiga akun awal di proyek Supabase saat ini adalah `bpbd@sibantu.local`, `lapangan@sibantu.local`, dan `sosial@sibantu.local`. Password acak tersimpan secara lokal di `instance/AKUN_AWAL_SIBANTU.txt` dan tidak masuk GitHub. Klik nama akun setelah masuk untuk mengganti password.
+Buka <http://127.0.0.1:5050/login>, atau jalankan `JALANKAN_SIBANTU.bat` di Windows.
 
-Untuk instalasi baru, buat akun Kepala BPBD dengan `python -m flask --app app create-user --role bpbd`, lalu tambahkan pengguna lainnya melalui menu **Pengguna**. Khusus SQLite lokal, perintah `init-demo-users` dapat membuat tiga akun demo acak. Keluar lalu masuk dengan akun lain untuk berganti aktor; peran selalu diperiksa di server.
+### Basis data
 
-Demo penilaian memakai snapshot awal dari `examples/seed_case.json`. Saat Supabase dikonfigurasi, semua data aplikasi disimpan di PostgreSQL. Tanpa URI Supabase, aplikasi memakai SQLite `instance/assessment.sqlite3`. Migrasi berjalan otomatis saat aplikasi dibuka. Parameter `database` pada factory aplikasi dipakai oleh pengujian untuk memilih SQLite sementara tanpa mengakses Supabase.
+- **Tanpa konfigurasi**, aplikasi memakai SQLite `instance/assessment.sqlite3`.
+- **Dengan Supabase**, salin `.env.example` menjadi `.env`, lalu isi:
+  - `SUPABASE_DB_URL`: URI **Session pooler** (port 5432) dari panel *Connect* Supabase, dengan password yang sudah di-URL-encode.
+  - `SECRET_KEY` (opsional di lokal): teks acak panjang. Bila kosong, kunci sesi dibuat di `instance/session.key`.
 
-Form penilaian Kepala BPBD, Koordinator Lapangan dan Perwakilan Dinas Sosial menggunakan alur bertahap: pilih kriteria yang lebih penting atau sama penting, lalu tingkat kepentingannya. Tersedia 15 perbandingan, progres, Sebelumnya/Berikutnya, tinjauan jawaban dan cek konsistensi. Nilai antara 2/4/6/8 dapat dibuka bila diperlukan. Klik **Simpan draf** sebelum meninggalkan halaman untuk menyimpan ke database; navigasi antarpasangan mempertahankan isian di halaman. Jawaban tiap aktor tetap independen, dengan metode AHP/TOPSIS/Borda yang sama.
+Migrasi berjalan otomatis saat aplikasi dibuka. Bila Supabase gagal dihubungi, aplikasi berhenti dengan pesan galat dan tidak beralih diam-diam ke SQLite.
 
-### Login, dashboard, dan pendataan
+### Akun
 
-1. Masuk sebagai **Kepala BPBD**. Daftarkan kejadian pada Malang Raya, Kabupaten Malang, Kota Malang, atau Kota Batu. Untuk kasus fiktif, centang **Data simulasi**. Tambahkan kecamatan dari katalog, lalu tugaskan Koordinator Lapangan.
-2. Masuk sebagai **Koordinator Lapangan**. Buka **Tugas saya**, isi observasi lalu simpan draf atau kirim untuk verifikasi. Koordinator juga bisa mengusulkan kecamatan; usulan otomatis masuk tugasnya dan perlu disetujui Kepala BPBD.
-3. Kepala BPBD menyetujui usulan kecamatan, lalu menyetujui atau menolak laporan dengan alasan. Perbaikan laporan masuk sebagai versi baru.
-4. **Perwakilan Dinas Sosial** dapat membaca pendataan dan laporan untuk meninjau kebutuhan. Ketiga aktor dapat mengisi penilaiannya masing-masing. Finalisasi hasil hanya oleh Kepala BPBD.
-5. Dashboard menampilkan poligon 41 kecamatan: Kabupaten Malang 33, Kota Malang 5, Kota Batu 3. Pilih tampilan wilayah terdampak, status pendataan, atau prioritas kelompok. Warna prioritas tersedia setelah tiga aktor mengirim; warna wilayah terdampak bukan tingkat bahaya. Klik kecamatan untuk melihat data kriterianya.
-6. Kepala BPBD dapat membuka **Pengguna** untuk membuat akun, mengaktifkan/menonaktifkan akun lain, dan mengganti password pengguna. Akun sendiri tidak dapat dinonaktifkan. Setiap aktor dapat mengganti password sendiri lewat nama akun di navigasi. Perubahan password atau status akun mencabut sesi lama dan aktivitasnya tercatat.
-
-Geometri peta disimpan lokal sehingga tidak memerlukan layanan peta eksternal. Sumber, keterbatasan, dan atribusi ada di [`data/README.md`](data/README.md). Kode kecamatan lama di luar katalog tetap tersimpan dan dapat dilihat di Pendataan.
-
-Pada formulir kejadian, kode internal diberi contoh `GB-001` (gempa bumi, urutan 001); kode tetap diisi pengguna dan harus unik. Waktu kejadian dapat dipilih melalui kalender tanggal/jam bawaan browser. Pengetikan mengikuti format yang tampil pada kontrol browser. Jam dianggap WIB, disimpan dalam UTC, dan ditampilkan kembali sebagai `DD/MM/YYYY, HH:MM WIB`. Tanggal tidak valid atau waktu masa depan ditolak, dan pilihan waktu tetap terisi ketika formulir lain perlu diperbaiki.
-
-### Database Supabase
-
-**Pembaruan 21 November 2026:** koneksi aplikasi telah dikonfirmasi pengguna. Schema privat `sibantu` kini memiliki 14 tabel versi 6, tiga akun aplikasi dan simulasi empat kecamatan dengan C6 jarak pada ronde 3. Backend memakai role database `sibantu_app`; ini berbeda dari peran pengguna. Migrasi `sibantu_c6_distance_version` menandai arti kriteria pada setiap laporan. Uji SQL server memastikan laporan/ronde sebelumnya tetap utuh. Lingkungan agent tetap dibatasi jaringan; pengujian HTTP otomatis memakai SQLite sementara. Langkah konfigurasi manual di bawah ditujukan untuk proyek baru.
-
-Tanpa `SUPABASE_DB_URL`, aplikasi memakai SQLite lokal. Status backend aktif dapat diperiksa dengan:
+Akun dibuat Kepala BPBD; tidak ada pendaftaran mandiri. Untuk instalasi baru:
 
 ```powershell
-python -m flask --app app database-status
+python -m flask --app app create-user --role bpbd
 ```
 
-Untuk menghubungkan proyek:
+Setelah itu, pengguna lain ditambahkan lewat menu **Pengguna**. Setiap aktor dapat mengganti password lewat **Akun saya** (minimal 12 karakter). Kredensial awal proyek ini tersimpan lokal di `instance/AKUN_AWAL_SIBANTU.txt` dan tidak pernah masuk Git.
 
-1. Salin `.env.example` menjadi `.env` di folder UAS.
-2. Dari panel Supabase **Connect**, ambil URI **Session pooler** port 5432. Isi `SUPABASE_DB_URL`, dengan password database yang sudah di-URL-encode. Isi juga `SECRET_KEY` dengan nilai acak panjang. Simpan kredensial hanya pada mesin/server, jangan kirim melalui chat atau commit GitHub.
-3. Jalankan `python -m pip install -r requirements.txt`, lalu `python -m flask --app app database-status`. Inisialisasi membuat schema `sibantu` dan migrasi secara otomatis memakai SSL. Sukses harus menampilkan `Database aktif: supabase; koneksi baca berhasil.` Jika konfigurasi Supabase gagal, aplikasi berhenti dengan error dan tidak beralih diam-diam ke SQLite.
-4. Buat akun melalui terminal untuk masing-masing peran. Contoh: `python -m flask --app app create-user --role bpbd`. Isi email, nama, dan password minimal 12 karakter saat diminta. Ulangi dengan `--role lapangan` dan `--role sosial`.
-5. Jalankan kembali `python app.py` dan buka halaman login. `COOKIE_SECURE=1` digunakan saat hosting memakai HTTPS.
+### Perintah CLI
 
-Autentikasi memakai sesi Flask dan password hash yang disimpan pada database, **belum menggunakan Supabase Auth**. Schema `sibantu` tidak perlu diekspos ke Data API. URI database hanya digunakan oleh backend. Data SQLite yang lama tidak otomatis disalin ke proyek Supabase; simpan database lama untuk arsip dan rencanakan pemindahan data terpisah bila diperlukan.
+| Perintah | Fungsi |
+|---|---|
+| `python -m flask --app app database-status` | Memeriksa backend aktif dan koneksi baca |
+| `python -m flask --app app create-user --role <peran>` | Membuat akun `bpbd`, `lapangan`, atau `sosial` |
+| `python -m flask --app app init-demo-users` | Tiga akun demo acak (khusus SQLite lokal) |
+| `python -m flask --app app seed-malang-simulation` | Membuat kasus SIMULASI empat kecamatan (idempoten) |
+| `python -m flask --app app seed-demo-assessments` | Mengisi penilaian **contoh** tiga aktor untuk kasus SIMULASI |
 
-### Penilaian yang dipertahankan
+## Simulasi untuk demo
 
-Rumus yang tersedia tetap memakai AHP, TOPSIS dan Borda. C6 sudah berubah menjadi **jarak posko induk ke titik gempa (km), benefit** untuk laporan dan ronde versi 2.0. MOORA/ELECTRE masih ditunda. Ronde baru mengambil snapshot laporan terverifikasi dengan C6 terbaru. Ronde 1.0 tetap menjadi arsip baca-saja dan tidak mengubah hasil lama.
+Kasus **`GB-SIM-MLG-001`** memuat empat kecamatan di Malang Selatan dengan data fiktif dari [`examples/malang_raya_simulation.json`](examples/malang_raya_simulation.json):
 
-### Ruang kerja Koordinator Lapangan
-
-Halaman Pendataan untuk Koordinator langsung menampilkan **Tugas saya**, ringkasan status, pencarian dan filter. Daftar kejadian tidak ditampilkan. Kepala BPBD tetap mendaftarkan dan mengelola kejadian.
-
-Formulir laporan dikelompokkan menjadi identitas observasi, dampak penduduk, kondisi wilayah, serta logistik dan jarak. Waktu observasi dipilih melalui kalender/jam WIB, dengan batas waktu kejadian dan waktu saat ini. C6 diisi sebagai kilometer. Pratinjau C3/C5 membantu pengisian; backend tetap menghitung dan memvalidasinya kembali. Draf dapat disimpan sebagian; pengiriman memerlukan data lengkap. Error dikaitkan dengan kolomnya dan formulir mempertahankan input.
-
-Migrasi versi 6 menandai laporan lama sebagai criteria_version 1.0, tanpa mengubah JSON atau nilai kriterianya. Untuk laporan nyata, Koordinator mengisi jarak baru dan mengirim versi laporan baru. Empat laporan simulasi bawaan sudah mempunyai versi baru dengan jarak fiktif dan ronde 3; seluruh data/ronde lama tetap disimpan.
-
-### Simulasi Malang Raya siap dicoba
-
-Kasus `GB-SIM-MLG-001` sudah ada di Supabase: **Gedangan, Sumbermanjing Wetan, Dampit, Tirtoyudo**. Data fiktif disimpan pada [`examples/malang_raya_simulation.json`](examples/malang_raya_simulation.json). Empat laporan disiapkan sebagai terverifikasi dengan catatan verifikasi otomatis khusus simulasi. Nilai AHP ketiga aktor tidak diisi otomatis.
-
-| Kecamatan | C1 pengungsi | C2 kerusakan (1-5) | C3 rentan (%) | C4 gangguan (1-5) | C5 kecukupan (%) | C6 jarak (km) |
+| Kecamatan | C1 pengungsi | C2 | C3 rentan (%) | C4 | C5 kecukupan (%) | C6 jarak (km) |
 |---|---:|---:|---:|---:|---:|---:|
-| Gedangan | 1600 | 4 | 20 | 4 | 16,67 | 38 |
-| Sumbermanjing Wetan | 1850 | 5 | 30 | 4 | 28,57 | 52 |
-| Dampit | 2100 | 3 | 40 | 3 | 43,75 | 44 |
-| Tirtoyudo | 1200 | 4 | 45 | 5 | 16 | 61 |
+| Gedangan | 1.600 | 4 | 20 | 4 | 16,67 | 38 |
+| Sumbermanjing Wetan | 1.850 | 5 | 30 | 4 | 28,57 | 52 |
+| Dampit | 2.100 | 3 | 40 | 3 | 43,75 | 44 |
+| Tirtoyudo | 1.200 | 4 | 45 | 5 | 16,00 | 61 |
 
-1. Mulai ulang server lalu buka Dashboard. Pilih kejadian simulasi empat kecamatan. Keempat wilayah ditandai jingga; gunakan **Fokus wilayah terdampak** untuk memperbesar ke wilayah ini.
-2. Masuk sebagai masing-masing aktor dan pilih **Buka penilaian saya**. Isi/cek konsistensi/kirim sendiri. Progres dashboard berubah dari 0/3 hingga 3/3.
-3. Sesudah ketiganya mengirim, hasil Borda dan tampilan peta **Prioritas bantuan kelompok** tersedia. Refresh dashboard untuk memuat status terbaru. Kepala BPBD dapat mengesahkan hasil.
-4. Ronde sebelumnya tetap dapat dibuka melalui pemilih ronde. Setelah sebuah ronde disahkan, Kepala BPBD dapat membuka ronde baru bila semua laporan terbaru kembali terverifikasi.
+Perintah `seed-demo-assessments` mengisi penilaian **contoh** dengan tiga persona: Kepala BPBD menekankan jumlah pengungsi, Koordinator menekankan kerusakan hunian dan layanan dasar, Dinas Sosial menekankan kelompok rentan. Seluruh CR ≤ 0,10. Perintah ini hanya berlaku untuk kasus SIMULASI, menolak menimpa draf atau penilaian yang sudah ada, dan tidak mengesahkan rekomendasi ([ADR-029](DECISIONS.md)).
 
-Untuk membuat contoh ini pada database lain, jalankan `python -m flask --app app seed-malang-simulation`. Perintah idempoten dan tidak mereset penilaian yang sudah diisi. Proyek Supabase saat ini sudah diisi, sehingga cukup mulai ulang aplikasi.
+Di basis data Supabase proyek ini, ronde 3 sudah berisi penilaian contoh tersebut. Hasil Borda: **1. Sumbermanjing Wetan**, 2. Tirtoyudo, 3. Dampit, 4. Gedangan. Pengesahan oleh Kepala BPBD sengaja dibiarkan untuk didemokan.
 
-Untuk demo, `python -m flask --app app seed-demo-assessments` mengisi penilaian **contoh** ketiga aktor pada ronde aktif kasus SIMULASI (ADR-029). Perintah menolak bila sudah ada draf atau penilaian aktor, tidak menimpa apa pun, dan tidak mengesahkan rekomendasi. Di Supabase, ronde 3 sudah diisi pada 1 Desember 2026; hasil Borda contoh: Sumbermanjing Wetan, Tirtoyudo, Dampit, Gedangan.
+**Skenario demo singkat**
 
-Pengujian: `python -m unittest discover -s tests -v`.
-
-Pengujian mencakup autentikasi, pencabutan sesi, pengelolaan akun, migrasi, pendataan, peta, dan regresi perhitungan. Browser otomatis belum dapat dijalankan pada lingkungan agent; tampilan desktop/mobile belum diverifikasi secara visual.
-
-**Status:** demo pendataan, verifikasi, dan penilaian untuk prototipe UAS. **Bahasa produk:** Indonesia.
+1. Masuk sebagai Kepala BPBD dan buka **Ringkasan operasi**. Stepper menunjukkan tahap *Menunggu pengesahan*.
+2. Pilih tampilan peta **Prioritas bantuan kelompok** untuk melihat urutan di peta.
+3. Buka **Hasil kelompok** untuk melihat kartu prioritas 1, poin Borda, dan rincian TOPSIS setiap penilai.
+4. Klik **Sahkan sebagai Kepala BPBD**.
 
 ## Deploy ke Vercel
 
-SiBantu siap dijalankan sebagai Python Serverless Function di Vercel (`api/index.py`, `vercel.json`). Semua permintaan diarahkan ke aplikasi Flask; file statis tetap dilayani Flask.
+SiBantu berjalan sebagai Python Serverless Function (`api/index.py`, `vercel.json`).
 
-1. Pada proyek Vercel, isi **Environment Variables** (Production):
-   - `SUPABASE_DB_URL`: URI PostgreSQL Supabase, sama seperti di `.env` lokal. Disarankan **Session pooler** (port 5432); koneksi sudah mematikan prepared statement sehingga pooler aman dipakai.
-   - `SECRET_KEY`: teks acak panjang, misalnya hasil `python -c "import secrets; print(secrets.token_hex(32))"`. Jangan memakai isi `instance/session.key`.
-   - `COOKIE_SECURE` = `1` (di Vercel cookie aman juga diaktifkan otomatis).
-2. **Framework Preset**: `Other`. Build/Output command dibiarkan kosong; Vercel memasang `requirements.txt` sendiri.
-3. Push ke branch `main` atau klik **Redeploy**.
+1. Import repositori ini di Vercel dan pilih **Application Preset: Other**. Peringatan *"We detected Flask"* boleh diabaikan karena konfigurasi memakai `vercel.json`.
+2. Isi **Environment Variables** untuk Production dan Preview:
 
-Di Vercel sistem file bersifat read-only, sehingga aplikasi **tidak** menulis `instance/session.key` maupun SQLite. Bila `SECRET_KEY` atau `SUPABASE_DB_URL` kosong, aplikasi berhenti dengan pesan yang menyebut variabel yang perlu diisi (lihat log fungsi di Vercel). Folder `laporan/`, `tests/`, dan dokumen tidak ikut diunggah (`.vercelignore`). Akses pertama setelah lama tidak dipakai bisa memerlukan beberapa detik (cold start).
+   | Variabel | Nilai |
+   |---|---|
+   | `SUPABASE_DB_URL` | URI Supabase, sama seperti `.env` lokal |
+   | `SECRET_KEY` | 64 karakter acak: `python -c "import secrets; print(secrets.token_hex(32))"` |
+   | `COOKIE_SECURE` | `1` (opsional; aktif otomatis di Vercel) |
 
-## Dokumen yang menjadi sumber kebenaran
-1. [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md): tujuan, konteks, cakupan dan istilah.
-2. [`PRD.md`](PRD.md): kebutuhan produk, acceptance criteria, batasan MVP.
-3. [`AGENTS.md`](AGENTS.md): instruksi tetap untuk AI coding agent.
-4. [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md): use case dan status/transisi.
-5. [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md): ERD konseptual, integritas data.
-6. [`docs/DECISION_ENGINE.md`](docs/DECISION_ENGINE.md): AHP → TOPSIS → Borda + edge cases.
-7. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): modular architecture dan opsi stack.
-8. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md): endpoint konseptual dan kesalahan.
-9. [`docs/SECURITY_PRIVACY.md`](docs/SECURITY_PRIVACY.md): auth, RBAC, audit, privasi.
-10. [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md): pengujian fungsi dan matematika.
-11. [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md): fase build dan definition of done.
-12. [`docs/UX_SCREENS.md`](docs/UX_SCREENS.md): rute dan elemen UI.
-13. [`DECISIONS.md`](DECISIONS.md): keputusan final vs belum final.
-14. [`examples/seed_case.json`](examples/seed_case.json): contoh data **fiktif** yang konsisten.
-15. [`examples/ahp_consistent_matrix.json`](examples/ahp_consistent_matrix.json): fixture AHP konsisten untuk automated tests.
+3. Klik **Deploy**. Setiap push ke `main` akan dideploy ulang.
 
-## Mulai untuk agent
-- Baca `AGENTS.md`, `PROJECT_CONTEXT.md`, `PRD.md`, `DECISIONS.md` terlebih dahulu.
-- Periksa repo yang ada. **Jangan mengganti stack/proyek yang sudah ada secara sepihak.** Jika repo kosong, ikuti opsi default dalam `docs/ARCHITECTURE.md` dan catat pilihan di `DECISIONS.md`.
-- Implementasikan *vertical slice*: daftar kasus → input data kecamatan → verifikasi → AHP → TOPSIS → Borda → laporan.
-- Data gempa contoh bukan kejadian sebenarnya. Labeli jelas **SIMULASI** di UI dan seed.
+Sistem file Vercel bersifat read-only, sehingga aplikasi tidak menulis berkas apa pun. Bila `SECRET_KEY` atau `SUPABASE_DB_URL` kosong, aplikasi berhenti dengan pesan yang menyebut variabel tersebut. Folder `laporan/`, `tests/`, dan dokumen tidak diunggah (`.vercelignore`). Akses pertama setelah lama tidak dipakai bisa memerlukan beberapa detik (*cold start*).
 
-## Definisi selesai MVP
-Semua role dapat login sesuai hak akses, satu kasus dengan 5 kecamatan dapat menjalani workflow lengkap, 3 DM menghasilkan AHP valid lalu TOPSIS dan Borda yang diuji dengan fixture, hasil final dapat diaudit, serta data satu ronde tidak berubah setelah dikunci.
+## Pengujian
+
+```powershell
+python -m unittest discover -s tests -v
+node --test tests/ahp_form.test.cjs
+```
+
+Cakupan pengujian meliputi autentikasi dan pencabutan sesi, pengelolaan akun, migrasi dan preservasi ronde arsip, pendataan dan verifikasi, validasi C6, AHP pada seluruh skala Saaty beserta saran konsistensi, TOPSIS dengan kriteria cost, Borda dan aturan seri, penilaian contoh simulasi, persyaratan lingkungan Vercel, serta logo dan favicon. Pengujian memakai SQLite sementara dan tidak menyentuh Supabase. Tampilan diperiksa di browser pada lebar 1440 dan 375 piksel.
+
+## Keamanan dan privasi
+
+- Seluruh halaman internal memerlukan login; peran diperiksa di server, bukan hanya disembunyikan di antarmuka.
+- Password disimpan sebagai hash scrypt; riwayat akun tidak menyimpan password asli.
+- Schema `sibantu` tidak dibuka ke Data API Supabase; hanya backend yang terhubung melalui role `sibantu_app`. Autentikasi memakai sesi Flask, belum Supabase Auth.
+- `.env`, `instance/`, dan kredensial tidak pernah di-commit.
+- Data pengungsi disimpan sebagai agregat per kecamatan, tanpa data pribadi.
+
+Lihat [`docs/SECURITY_PRIVACY.md`](docs/SECURITY_PRIVACY.md).
+
+## Dokumentasi proyek
+
+| Dokumen | Isi |
+|---|---|
+| [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) | Tujuan, konteks, cakupan, dan istilah |
+| [`PRD.md`](PRD.md) | Kebutuhan produk dan kriteria penerimaan |
+| [`DECISIONS.md`](DECISIONS.md) | Keputusan arsitektur (ADR) dan hal yang belum final |
+| [`PROGRES_SIBANTU.md`](PROGRES_SIBANTU.md) | Catatan progres pengembangan |
+| [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md) | Use case dan transisi status |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Model data dan integritas |
+| [`docs/DECISION_ENGINE.md`](docs/DECISION_ENGINE.md) | AHP, TOPSIS, Borda, dan kasus khusus |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Arsitektur modular |
+| [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) | Kontrak endpoint |
+| [`docs/SECURITY_PRIVACY.md`](docs/SECURITY_PRIVACY.md) | Autentikasi, RBAC, audit, privasi |
+| [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) | Rencana pengujian |
+| [`docs/UX_SCREENS.md`](docs/UX_SCREENS.md) | Rute dan elemen antarmuka |
+| [`design-system/sibantu/MASTER.md`](design-system/sibantu/MASTER.md) | Sistem desain "Lembar Survei" |
+| [`static/img/logo/FILOSOFI_LOGO.md`](static/img/logo/FILOSOFI_LOGO.md) | Filosofi dan aturan pakai logo |
+
+**Untuk AI coding agent:** baca [`AGENTS.md`](AGENTS.md) terlebih dahulu. Jangan mengganti stack, menghapus data, atau mengubah spesifikasi metode tanpa konfirmasi; data contoh harus tetap berlabel SIMULASI.
+
+## Atribusi
+
+- **Batas kecamatan:** [cahyadsn/wilayah_boundaries](https://github.com/cahyadsn/wilayah_boundaries) melalui [aaronsanger/idn-geojson](https://github.com/aaronsanger/idn-geojson); hanya untuk visualisasi prototipe, bukan batas administrasi resmi ([`data/README.md`](data/README.md)).
+- **Foto halaman masuk:** *Tugu Kota Malang* oleh Ulumarifah, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), melalui [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tugu_Kota_Malang_(3).jpg).
+- **Logo:** "Tangan yang Menjadi Atap", dibuat untuk proyek ini ([filosofi](static/img/logo/FILOSOFI_LOGO.md)).
+
+---
+
+<p align="center">
+  <img src="static/img/logo/sibantu-mark-512.png" alt="" width="56"><br>
+  <sub>SiBantu: prototipe Proyek UAS Praktikum Sistem Informasi. Bukan sistem resmi BPBD atau BNPB.</sub>
+</p>
