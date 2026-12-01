@@ -12,6 +12,13 @@
 - Teks meta yang dipisah titik tengah diganti kalimat biasa. Eyebrow dihapus dan isinya dipindah ke paragraf.
 - 35 pengujian Python dan 7 pengujian JavaScript lulus. Diperiksa di browser (SQLite sementara dan seed SIMULASI, bukan Supabase) pada 1440 dan 375 piksel: login, dashboard dengan mode peta terdampak dan prioritas, Pendataan (BPBD dan Koordinator), Penilaian AHP (form dan baca-saja), serta Hasil kelompok. Tidak ada scroll horizontal dan tidak ada error console.
 
+## Tema gelap (1 Desember 2026)
+
+- Tema gelap opsional (ADR-031) dengan palet turunan logo: latar tinta #0b151f, aksen petrol terang #5bb8bc, merah bata terang #f0766a. Semua teks dan chip status >= 7:1, teks sekunder >= 5,5:1.
+- Logo varian gelap dibuat dari logo asli dengan bentuk identik; header dan halaman masuk berganti logo sesuai tema.
+- Tombol Tema gelap/terang di header dan halaman masuk; pilihan disimpan di browser, default mengikuti sistem, tanpa kedip saat memuat. Peta ikut berganti warna tanpa reload.
+- 39 pengujian Python dan 7 JavaScript lulus; diperiksa dengan Edge headless pada login, dashboard, peta, hasil kelompok, detail kejadian (1440 px) dan dashboard HP (375 px).
+
 ## Penilaian contoh untuk demo (1 Desember 2026)
 
 - Perintah baru `seed-demo-assessments` (ADR-029) mengisi penilaian CONTOH tiga aktor untuk kasus SIMULASI GB-SIM-MLG-001 agar demo langsung memiliki hasil.

@@ -49,3 +49,7 @@ Saat gempa merobohkan rumah, yang pertama kali menaungi warga bukanlah bangunan,
 - Ukuran ikon minimal 16 px; logo lengkap minimal lebar 120 px.
 - Jangan memutar logo, mengubah warna titik gempa, memisahkan kedua tangan, atau menambah bayangan.
 - Tulisan pada berkas SVG memakai font sistem (Segoe UI, atau Helvetica/Arial bila tidak tersedia). Untuk dokumen cetak, pakai berkas PNG agar bentuk huruf tetap.
+
+## Varian tema gelap
+
+Untuk latar gelap dipakai `sibantu-mark-gelap.svg` dan `sibantu-logo-gelap.svg` (beserta PNG). Bentuknya identik; warnanya dinaikkan ke tona terang dengan hue yang sama agar tetap terbaca: tangan #5bb8bc, keluarga, manset, dan garis tanah #e8eff1, titik gempa #f0766a. Jangan menaruh logo berwarna asli di atas latar gelap: tintanya hilang (1,0:1) dan petrolnya pudar (2,5:1).

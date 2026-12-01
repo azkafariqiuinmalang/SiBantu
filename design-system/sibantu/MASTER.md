@@ -48,3 +48,22 @@ Stamp, kritik pra-rilis, dan waiver ada di baris pertama `static/theme.css`. Slo
 - **Kartu putusan** (`.verdict`, Hasil kelompok): nama kecamatan prioritas 1, total poin dari maksimum 3 × N, dan jumlah DM yang menempatkannya di peringkat 1. Satu-satunya kartu berbayangan di halaman itu.
 - **Batang poin Borda** (`.points`): panjang = total / (3 × N); angka total selalu tampil di sampingnya, jadi warna bukan satu-satunya penanda.
 - **Tabel angka**: kolom numerik rata kanan (`.num`), angka mono tabular, baris peringkat 1 berlatar `--accent-soft`.
+
+## Tema gelap (1 Desember 2026, ADR-031)
+
+Logo asli bentrok dengan latar gelap: tinta `#0b151f` 1,0:1, petrol `#006065` 2,5:1, merah bata `#a92321` 2,6:1. Karena itu tema gelap dibangun dari logo itu sendiri: **latar = tinta logo**, dan petrol serta merah bata dinaikkan ke tona terang dengan hue yang sama (bukan warna dibalik).
+
+| Token | Terang | Gelap | Kontras gelap |
+|---|---|---|---|
+| `--page` / `--panel` | #edf3f4 / #fbfefe | #0b151f / #121e29 | latar |
+| `--text` | #0b151f | #e8eff1 | 14,5:1 pada panel |
+| `--muted` | #4c5760 | #9fb1ba | 7,6:1 |
+| `--accent` (isian tombol) | #006065, teks putih | #5bb8bc, teks #06191b | 7,8:1 |
+| `--accent-soft` | #cbecee | #123d41 | teks 10,2:1 |
+| `--ink-surface` (kepala kartu, label foto) | #0b151f | #123d41 | teks 10,2:1 |
+| Status ok/kritis/peringatan/info/tunda | tinta gelap di atas latar lembut | tona terang di atas latar gelap | 7,2–9,0:1 |
+| Peta | kertas abu | lembar #121e29, wilayah #24333f, terdampak #c95a4c, prioritas #ff6b5e → #4d2421 | |
+
+- **Logo:** `sibantu-mark-gelap.svg` dan `sibantu-logo-gelap.svg` memakai tangan #5bb8bc, keluarga/manset/garis tanah #e8eff1, titik gempa #f0766a. Header dan login memuat kedua varian (`.logo-light` / `.logo-dark`), tampil sesuai tema. Favicon tetap ikon aplikasi berlatar petrol yang terbaca di kedua tema.
+- **Pemilihan tema:** `_theme_init.html` di `<head>` menerapkan `data-theme` sebelum CSS (tanpa kedip): pilihan tersimpan (`localStorage`) atau preferensi sistem. Tombol "Tema gelap/terang" di header dan footer login; di bawah 40rem hanya ikon dengan `aria-label`. Peta membaca ulang token lewat event `sibantu:themechange` dan menggambar ulang tanpa reload.
+- Tanpa JavaScript, tema terang tetap dipakai dan seluruh konten terbaca.

@@ -24,6 +24,9 @@
   --muted: #4c5760;
   --faint: #667078;
   --on-ink: #edf3f4;
+  /* Permukaan bertinta (kepala kartu, label foto) */
+  --ink-surface: #0b151f;
+  --on-ink-surface: #edf3f4;
   /* Satu sinyal: biru petrol, selalu sebagai isian dengan teks putih */
   --accent: #006065;
   --accent-hover: #005156;
@@ -78,6 +81,82 @@
   font: 100%/1.55 var(--font-sans);
   background: var(--page);
   color: var(--text);
+}
+
+/*
+ * Tema gelap (ADR-031). Latar diambil dari tinta logo (#0b151f); petrol dan merah bata logo
+ * dinaikkan ke tona terang yang sama, sehingga logo varian gelap memakai pasangan warna tema ini.
+ * Kontras teks >= 7:1, teks sekunder >= 5,5:1, chip status >= 7:1 (dihitung, lihat MASTER.md).
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b151f;
+  --panel: #121e29;
+  --panel-2: #1a2733;
+  --panel-3: #233342;
+  --line: #2a3a49;
+  --line-strong: #566c7e;
+  --text: #e8eff1;
+  --ink-2: #c9d6dc;
+  --muted: #9fb1ba;
+  --faint: #8396a0;
+  --on-ink: #0b151f;
+  --ink-surface: #123d41;
+  --on-ink-surface: #e8eff1;
+  --accent: #5bb8bc;
+  --accent-hover: #7ccacd;
+  --accent-ink: #06191b;
+  --accent-soft: #123d41;
+  --focus: #8fadff;
+  --ok: #7dd697;
+  --ok-soft: #14311d;
+  --critical: #ff8f83;
+  --critical-tint: #3b1815;
+  --warning: #f0c46a;
+  --warning-tint: #33270c;
+  --info: #a6bdf2;
+  --info-tint: #18243d;
+  --pending: #d7b9e0;
+  --pending-tint: #2d2134;
+  --map-sheet: #121e29;
+  --map-grid: #1c2b37;
+  --map-land: #24333f;
+  --map-edge: #56707f;
+  --map-affected: #c95a4c;
+  --map-affected-edge: #ff8f83;
+  --map-priority-high: #ff6b5e;
+  --map-priority-low: #4d2421;
+  --map-verified: #3f9b5b;
+  --map-submitted: #b8892c;
+  --map-rejected: #c0605a;
+  --map-assigned: #4f6fa8;
+  --map-pending: #7d6487;
+  --map-label: #e8eff1;
+  --map-halo: #0b151f;
+  --map-selected: #5bb8bc;
+  --shadow-lift: 0 1px 1px rgb(0 0 0 / .45), 0 2px 4px -1px rgb(0 0 0 / .45), 0 18px 36px -22px rgb(0 0 0 / .85);
+  --scrim: rgb(255 255 255 / .04);
+  --key-lit: rgb(255 255 255 / .28);
+  --key-shade: rgb(0 0 0 / .22);
+}
+
+/* Logo mengikuti tema: varian terang dan gelap memakai pasangan warna tema masing-masing */
+.logo-dark { display: none !important; }
+:root[data-theme="dark"] .logo-light { display: none !important; }
+:root[data-theme="dark"] .logo-dark { display: block !important; }
+
+/* Tombol pilih tema */
+.theme-toggle { display: inline-flex; align-items: center; gap: .45rem; min-height: 36px; padding: 0 .75rem; font-size: .875rem; }
+.theme-toggle svg { flex: none; }
+.theme-toggle .icon-moon { display: block; }
+.theme-toggle .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+.login-foot .theme-toggle { justify-self: start; width: fit-content; }
+@media (max-width: 40rem) {
+  /* Di layar sempit hanya ikon; nama aksi tetap ada di aria-label */
+  .top .theme-toggle [data-theme-label] { display: none; }
+  .top .theme-toggle { width: 40px; padding: 0; justify-content: center; }
 }
 
 html, body { overflow-x: clip; }
@@ -185,8 +264,8 @@ tbody tr:hover { background: var(--scrim); }
 .task-stats strong, .report-summary dd { font-family: var(--font-mono); font-weight: 500; }
 .task-card, .report-form-panel, .report-summary, .report-history { background: var(--panel); border-color: var(--line); }
 .task-card { padding: 0; overflow: hidden; border: 1px solid var(--text); border-radius: var(--radius-entry); box-shadow: var(--shadow-lift); }
-.task-card-top { background: var(--text); color: var(--on-ink); padding: .7rem 1.25rem; }
-.task-card-top .case-code { color: var(--on-ink); font-size: .875rem; font-weight: 500; }
+.task-card-top { background: var(--ink-surface); color: var(--on-ink-surface); padding: .7rem 1.25rem; }
+.task-card-top .case-code { color: var(--on-ink-surface); font-size: .875rem; font-weight: 500; }
 .task-card h3, .task-card .task-case, .task-card .task-state, .task-card .task-help { padding-inline: 1.25rem; }
 .task-card h3 { font-size: 1.35rem; margin-top: 1.1rem; }
 .task-card .task-action { margin: auto 1.25rem 1.25rem; width: calc(100% - 2.5rem); padding-inline: 1rem; }

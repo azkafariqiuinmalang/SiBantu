@@ -78,7 +78,7 @@
 
 /* Kartu catatan lapangan: kecamatan terpilih */
 #district-detail { margin-top: 1rem; background: var(--panel); border: 1px solid var(--text); border-radius: var(--radius-entry); overflow: hidden; box-shadow: var(--shadow-lift); }
-#district-detail > h3 { margin: 0; padding: .7rem 1rem; background: var(--text); color: var(--on-ink); font-size: 1.1rem; }
+#district-detail > h3 { margin: 0; padding: .7rem 1rem; background: var(--ink-surface); color: var(--on-ink-surface); font-size: 1.1rem; }
 #district-detail > p { margin: 0; padding: .45rem 1rem; font-size: .875rem; border-bottom: 1px solid var(--line); }
 #district-detail > p:last-child { border-bottom: 0; }
 #district-detail > a { display: flex; align-items: center; min-height: 44px; padding: 0 1rem; font-weight: 600; font-size: .9rem; border-top: 1px solid var(--text); }
@@ -164,7 +164,7 @@
 .login-page main.login-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; padding: 0; }
 .login-photo { position: sticky; top: 0; height: 100vh; margin: 0; overflow: hidden; background: var(--panel-2); }
 .login-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; filter: contrast(1.08) saturate(.94); }
-.login-photo figcaption { position: absolute; left: 1.5rem; bottom: 1.5rem; padding: .2rem .6rem; border-radius: var(--radius-sm); background: var(--text); color: var(--on-ink); font-size: .8125rem; line-height: 1.5; }
+.login-photo figcaption { position: absolute; left: 1.5rem; bottom: 1.5rem; padding: .2rem .6rem; border-radius: var(--radius-sm); background: var(--ink-surface); color: var(--on-ink-surface); font-size: .8125rem; line-height: 1.5; }
 .login-side { display: grid; align-content: center; gap: 1.75rem; width: min(100% - 3rem, 30rem); margin-inline: auto; padding-block: 2rem; }
 .login-intro { display: grid; gap: 1.25rem; }
 .login-intro .brand strong { font-size: 1.6rem; }

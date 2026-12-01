@@ -11,16 +11,23 @@ const mapMode = document.getElementById("map-mode");
 const affectedOnly = document.getElementById("affected-only");
 // Warna peta dibaca dari token tema (static/theme.css), bukan ditulis di sini.
 const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const palette = {
-  land: token("--map-land"), edge: token("--map-edge"), affected: token("--map-affected"),
-  affectedEdge: token("--map-affected-edge"), selected: token("--map-selected"),
-  high: token("--map-priority-high"), low: token("--map-priority-low"),
-  label: token("--map-label"), halo: token("--map-halo"),
-};
-const colors = {
-  UNREGISTERED: palette.land, PENDING: token("--map-pending"), ASSIGNED: token("--map-assigned"),
-  DRAFT: token("--map-assigned"), SUBMITTED: token("--map-submitted"), REJECTED: token("--map-rejected"), VERIFIED: token("--map-verified"),
-};
+const palette = {};
+const colors = {};
+// Dibaca ulang saat tema terang/gelap berganti (event dari shell.js).
+function readPalette() {
+  Object.assign(palette, {
+    land: token("--map-land"), edge: token("--map-edge"), affected: token("--map-affected"),
+    affectedEdge: token("--map-affected-edge"), selected: token("--map-selected"),
+    high: token("--map-priority-high"), low: token("--map-priority-low"),
+    label: token("--map-label"), halo: token("--map-halo"),
+  });
+  Object.assign(colors, {
+    UNREGISTERED: palette.land, PENDING: token("--map-pending"), ASSIGNED: token("--map-assigned"),
+    DRAFT: token("--map-assigned"), SUBMITTED: token("--map-submitted"), REJECTED: token("--map-rejected"), VERIFIED: token("--map-verified"),
+  });
+}
+readPalette();
+document.addEventListener("sibantu:themechange", () => { readPalette(); if (features.length) draw(); });
 function mix(from, to, amount) {
   const parse = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   const a = parse(from);

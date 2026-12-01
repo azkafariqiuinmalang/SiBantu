@@ -28,13 +28,18 @@ class LoginDashboardTest(unittest.TestCase):
             self.assertEqual(create_app(self.database).secret_key, "kunci-uji-dari-environment")
 
     def test_logo_and_favicon_on_public_and_internal_pages(self):
-        assets = ("img/logo/sibantu-mark.svg", "img/logo/favicon.svg", "img/logo/apple-touch-icon.png")
+        assets = ("img/logo/sibantu-mark.svg", "img/logo/sibantu-mark-gelap.svg", "img/logo/favicon.svg",
+                  "img/logo/apple-touch-icon.png")
         for path in ("/login", "/dashboard"):
             if path == "/dashboard":
                 login(self.client, "bpbd")
             page = self.client.get(path).get_data(as_text=True)
-            self.assertIn('class="brand-mark"', page)
+            self.assertIn('class="brand-mark logo-light"', page)
+            self.assertIn('class="brand-mark logo-dark"', page)
             self.assertIn('alt=""', page)  # dekoratif: nama SiBantu sudah ada pada teks tautan
+            # Tema diterapkan di <head> sebelum CSS agar tidak berkedip, dan dapat diganti lewat tombol.
+            self.assertLess(page.index("sibantu-theme"), page.index("theme.css"))
+            self.assertIn("data-theme-toggle", page)
             for asset in assets:
                 self.assertIn(f"/static/{asset}", page)
         for asset in assets:

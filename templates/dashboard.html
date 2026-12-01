@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include '_theme_init.html' %}
   <title>Ringkasan Operasi | SiBantu</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='assessment.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
@@ -147,8 +148,8 @@
             <span><i class="unregistered"></i>Belum tercatat pada kejadian ini</span>
           </div>
           <div id="priority-legend" class="map-legend" hidden>
-            <span><i class="priority-high"></i>Merah tua: prioritas kelompok tertinggi</span>
-            <span><i class="priority-low"></i>Merah muda: prioritas lebih rendah</span>
+            <span><i class="priority-high"></i>Merah paling pekat: prioritas kelompok tertinggi</span>
+            <span><i class="priority-low"></i>Merah paling pudar: prioritas lebih rendah</span>
           </div>
           <div id="status-legend" class="map-legend" aria-label="Legenda status" hidden>
             <span><i class="unregistered"></i>Belum dicatat</span>
