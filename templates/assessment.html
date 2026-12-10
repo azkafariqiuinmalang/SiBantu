@@ -200,31 +200,67 @@
         <div class="section-head"><h2>Rekomendasi prioritas Borda</h2>
           {% if group %}<span class="badge">{{ 'Disahkan' if record.finalized_at else 'Menunggu pengesahan' }}</span>{% endif %}
         </div>
-        {% if group %}
-          {% set n = group | length %}
-          {% set max_points = 3 * n %}
-          {% set top = group[0] %}
-          {% set firsts = top.points | select('equalto', n) | list | length %}
-          <div class="verdict">
-            <p class="verdict-label">Prioritas 1 rekomendasi kelompok</p>
-            <p class="verdict-name">{{ top.name }}</p>
-            <p class="verdict-meta"><span class="figure">{{ top.total }}</span> dari {{ max_points }} poin Borda. Peringkat 1 menurut {{ firsts }} dari 3 pengambil keputusan.{% if top.tied %} Total seri, urutan diputus dengan peringkat Kepala BPBD.{% endif %}</p>
-          </div>
-          <p>Poin tiga pengambil keputusan dijumlahkan dengan bobot setara: peringkat 1 bernilai {{ n }} poin, peringkat terakhir 1 poin. Jika total seri, peringkat Kepala BPBD menjadi pemecah seri sementara.</p>
+        {% if group and group.legacy %}
+          {# Ronde lama yang disahkan dengan poin bulat N..1 tetap ditampilkan apa adanya. #}
+          <p>Ronde ini disahkan dengan Borda poin bulat (peringkat 1 bernilai N poin). Hasil arsip tidak dihitung ulang.</p>
           <div class="table-wrap"><table class="borda-table">
             <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th>
               {% for label in roles.values() %}<th scope="col" class="num">{{ label }}</th>{% endfor %}
-              <th scope="col" class="total-col">Total poin</th></tr></thead>
-            <tbody>{% for row in group %}<tr class="{{ 'top-rank' if row.rank == 1 else '' }}"><td class="rank figure">{{ '%02d' | format(row.rank) }}</td><th scope="row">{{ row.name }}</th>
+              <th scope="col" class="num">Total poin</th></tr></thead>
+            <tbody>{% for row in group.rows %}<tr class="{{ 'top-rank' if row.rank == 1 else '' }}"><td class="rank figure">{{ '%02d' | format(row.rank) }}</td><th scope="row">{{ row.name }}</th>
               {% for point in row.points %}<td class="num figure">{{ point }}</td>{% endfor %}
-              <td class="total-col">
-                <span class="points">
-                  <span class="points-track" aria-hidden="true"><span class="points-fill" style="width: {{ (row.total / max_points * 100) | round(1) }}%"></span></span>
-                  <strong class="figure">{{ row.total }}</strong>
-                </span>{% if row.tied %} <small>(seri)</small>{% endif %}
-              </td>
-            </tr>{% endfor %}</tbody>
+              <td class="num figure"><strong>{{ row.total }}</strong></td></tr>{% endfor %}</tbody>
           </table></div>
+        {% elif group %}
+          {% set by_rank = group.rows | sort(attribute='rank') %}
+          {% set top = by_rank[0] %}
+          {% set firsts = top.contributions | selectattr('rank', 'equalto', 1) | list | length %}
+          <div class="verdict">
+            <p class="verdict-label">Prioritas 1 rekomendasi kelompok</p>
+            <p class="verdict-name">{{ top.name }}</p>
+            <p class="verdict-meta">Nilai Borda <span class="figure">{{ '%.5f' | format(top.value) }}</span> ({{ '%.2f' | format(top.value * 100) }}% dari total poin). Peringkat 1 menurut {{ firsts }} dari 3 pengambil keputusan.{% if top.tied %} Poin seri, urutan diputus dengan peringkat Kepala BPBD.{% endif %}</p>
+          </div>
+          <h3 class="borda-title">Tabel perhitungan Borda</h3>
+          <p>Kecamatan yang ditempatkan seorang pengambil keputusan pada peringkat k menerima poin <strong>(N − k + 1) × V</strong>, dengan N = {{ group.rows | length }} kecamatan dan V nilai preferensi TOPSIS pengambil keputusan itu. Kolom <em>Ranking k</em> menjumlahkan poin dari semua pengambil keputusan yang memberi peringkat k. <strong>Nilai Borda = Poin Borda ÷ total poin</strong>; kecamatan dengan nilai terbesar menjadi prioritas 1. Bila poin seri, peringkat Kepala BPBD menjadi pemecah seri.</p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel perhitungan Borda"><table class="borda-detail">
+            <thead><tr><th scope="col">Alternatif (Kecamatan)</th>
+              {% for factor in group.factors %}<th scope="col" class="num">Ranking {{ loop.index }} (×{{ factor }})</th>{% endfor %}
+              <th scope="col" class="num">Poin Borda</th><th scope="col" class="num">Nilai Borda</th><th scope="col" class="num">Rank</th></tr></thead>
+            <tbody>{% for row in group.rows %}<tr class="{{ 'top-rank' if row.rank == 1 else '' }}"><th scope="row">{{ row.name }}</th>
+              {% for cell in row.cells %}<td class="num figure">{{ '%.5f' | format(cell) }}</td>{% endfor %}
+              <td class="num figure">{{ '%.5f' | format(row.points) }}</td>
+              <td class="num figure">{{ '%.5f' | format(row.value) }}</td>
+              <td class="num figure"><strong>{{ row.rank }}</strong>{% if row.tied %} <small>(seri)</small>{% endif %}</td></tr>{% endfor %}</tbody>
+            <tfoot><tr><th scope="row">TOTAL</th>
+              {% for value in group.column_totals %}<td class="num figure">{{ '%.5f' | format(value) }}</td>{% endfor %}
+              <td class="num figure">{{ '%.5f' | format(group.total) }}</td><td class="num figure">1.00000</td><td></td></tr></tfoot>
+          </table></div>
+          <details class="matrix">
+            <summary>Asal setiap poin: peringkat × nilai preferensi tiap pengambil keputusan</summary>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Kecamatan</th>{% for label in roles.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for row in group.rows %}<tr><th scope="row">{{ row.name }}</th>
+                {% for item in row.contributions %}<td class="figure">#{{ item.rank }}: {{ item.factor }} × {{ '%.5f' | format(item.score) }} = {{ '%.5f' | format(item.points) }}</td>{% endfor %}
+              </tr>{% endfor %}</tbody>
+            </table></div>
+          </details>
+          {% if group.computed_at %}<p class="borda-stamp">Dihitung oleh Kepala BPBD pada <time datetime="{{ group.computed_at }}">{{ group.computed_at }}</time>.</p>{% endif %}
+        {% elif results | length == roles | length %}
+          <p>Ketiga pengambil keputusan sudah mengirim penilaian. Ranking dan nilai preferensi TOPSIS masing-masing tercantum di bawah dan siap digabungkan dengan Borda.</p>
+          {% if current_user.role == 'bpbd' and not is_legacy and not record.finalized_at %}
+            <form class="actions borda-action" method="post" action="{{ url_for('compute_borda',round_id=record.id) }}">
+              <input type="hidden" name="token" value="{{ token }}">
+              <input type="hidden" name="round_id" value="{{ record.id }}">
+              <button type="submit">Hitung Borda</button>
+              <p>Hasil beserta tabel perhitungannya disimpan pada ronde ini. Setelah itu Anda dapat mengesahkan rekomendasi.</p>
+            </form>
+          {% else %}
+            <p><strong>Menunggu Kepala BPBD menekan Hitung Borda.</strong></p>
+          {% endif %}
+        {% else %}
+          <p>Borda dapat dihitung setelah ketiga pengambil keputusan mengirim penilaian AHP yang konsisten ({{ results | length }} dari {{ roles | length }} sudah dikirim).</p>
+        {% endif %}
+        {% if group %}
           {% if record.finalized_at %}
             <p>Disahkan sebagai Kepala BPBD pada <time datetime="{{ record.finalized_at }}">{{ record.finalized_at }}</time>.</p>
           {% elif current_user.role == 'bpbd' and not is_legacy %}
@@ -234,11 +270,9 @@
               <button type="submit">Sahkan sebagai Kepala BPBD</button>
             </form>
           {% endif %}
-        {% else %}
-          <p>Borda dihitung setelah ketiga pengambil keputusan mengirim penilaian AHP yang konsisten.</p>
         {% endif %}
       </section>
-      {% if group %}{% for key, label in roles.items() %}{{ topsis_details(results[key].topsis, label) }}{% endfor %}{% endif %}
+      {% if results | length == roles | length %}{% for key, label in roles.items() %}{{ topsis_details(results[key].topsis, label) }}{% endfor %}{% endif %}
     {% endif %}
   </main>
 </body>

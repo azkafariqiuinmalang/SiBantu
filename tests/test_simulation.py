@@ -30,6 +30,12 @@ class SimulationTest(unittest.TestCase):
     def map(self):
         return self.client.get(f"/api/map?case_id={self.case_id}").json
 
+    def compute_borda(self):
+        self.token=login(self.client,"bpbd")
+        response=self.client.post(f"/penilaian/bpbd/hitung-borda?round_id={self.round_id}",
+                                  data=dict(token=self.token,round_id=str(self.round_id)))
+        self.assertEqual(response.status_code,303,response.data[-500:])
+
     def submit(self,role,weights):
         self.token=login(self.client,role)
         choices=[str(Fraction(weights[i],weights[j])) for i,j in PAIRS]
@@ -74,8 +80,16 @@ class SimulationTest(unittest.TestCase):
         data=self.map()
         affected=[f["properties"] for f in data["features"] if f["properties"]["is_affected"]]
         self.assertEqual(data["round"]["submitted_count"],3)
+        self.assertFalse(data["round"]["borda_ready"])
+        self.assertTrue(all(row["group_rank"] is None for row in affected))
+        self.assertIn(b'option value="priority" disabled',self.client.get("/dashboard").data)
+        self.compute_borda()
+        data=self.map()
+        affected=[f["properties"] for f in data["features"] if f["properties"]["is_affected"]]
+        self.assertTrue(data["round"]["borda_ready"])
         self.assertEqual({row["group_rank"] for row in affected},{1,2,3,4})
-        self.assertEqual(sum(row["group_points"] for row in affected),30)
+        self.assertAlmostEqual(sum(row["group_value"] for row in affected),1)
+        self.assertNotIn(b'option value="priority" disabled',self.client.get("/dashboard").data)
         with closing(sqlite3.connect(self.database)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM disaster_cases").fetchone()[0],1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM field_reports").fetchone()[0],4)
@@ -85,7 +99,7 @@ class SimulationTest(unittest.TestCase):
     def test_locked_round_preserves_reports_and_new_round_requires_verification(self):
         for role in ("bpbd","lapangan","sosial"):
             self.submit(role,[1,1,1,1,1,1])
-        self.token=login(self.client,"bpbd")
+        self.compute_borda()
         self.assertEqual(self.client.post("/penilaian/bpbd/finalisasi",data=dict(token=self.token,round_id=self.round_id)).status_code,303)
         with closing(sqlite3.connect(self.database)) as db:
             frozen=db.execute("SELECT snapshot,group_result FROM decision_rounds WHERE id=?",(self.round_id,)).fetchone()
@@ -157,7 +171,7 @@ class DemoAssessmentTest(unittest.TestCase):
             record=dict(db.execute("SELECT * FROM decision_rounds WHERE id=?",(self.round_id,)).fetchone())
         return assessments,record
 
-    def test_seeds_three_consistent_assessments_and_group_result_without_finalizing(self):
+    def test_seeds_three_consistent_assessments_without_borda_or_finalizing(self):
         result=self.runner.invoke(args=["seed-demo-assessments"])
         self.assertEqual(result.exit_code,0,result.output)
         assessments,record=self.rows()
@@ -166,8 +180,7 @@ class DemoAssessmentTest(unittest.TestCase):
             self.assertTrue(row["submitted_at"])
             self.assertEqual(len(json.loads(row["choices"])),15)
             self.assertLessEqual(json.loads(row["result"])["ahp"]["cr"],0.10)
-        group=json.loads(record["group_result"])
-        self.assertEqual(sorted(row["code"] for row in group),sorted(d["code"] for d in json.loads(record["snapshot"])["districts"]))
+        self.assertIsNone(record["group_result"])
         self.assertIsNone(record["finalized_at"])
         before=(assessments,record)
         again=self.runner.invoke(args=["seed-demo-assessments"])
@@ -176,8 +189,20 @@ class DemoAssessmentTest(unittest.TestCase):
         self.assertEqual(self.rows(),before)
         login(self.client,"sosial")
         page=self.client.get(f"/hasil?round_id={self.round_id}").get_data(as_text=True)
-        self.assertIn("Prioritas 1 rekomendasi kelompok",page)
         self.assertIn("3 dari 3 penilaian dikirim",page)
+        self.assertIn("Menunggu Kepala BPBD menekan Hitung Borda",page)
+        token=login(self.client,"bpbd")
+        self.assertEqual(self.client.post(f"/penilaian/bpbd/hitung-borda?round_id={self.round_id}",
+                                          data=dict(token=token,round_id=str(self.round_id))).status_code,303)
+        _,record=self.rows()
+        group={row["name"]:row for row in json.loads(record["group_result"])["rows"]}
+        # Persona demo = penilaian yang dipresentasikan; sama dengan tabel Borda revisi dosen (selisih < 0,0002).
+        for name,value,rank in (("Sumbermanjing Wetan",.34578,1),("Tirtoyudo",.34390,2),("Dampit",.20522,3),("Gedangan",.10510,4)):
+            self.assertAlmostEqual(group[name]["value"],value,delta=2e-4)
+            self.assertEqual(group[name]["rank"],rank)
+        page=self.client.get(f"/hasil?round_id={self.round_id}").get_data(as_text=True)
+        self.assertIn("Prioritas 1 rekomendasi kelompok",page)
+        self.assertIn("Sumbermanjing Wetan",page)
 
     def test_refuses_to_overwrite_existing_actor_input(self):
         token=login(self.client,"bpbd")

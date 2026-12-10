@@ -27,7 +27,7 @@
 - Kriteria standar C1..C6 sesuai `PROJECT_CONTEXT.md`; C5 cost, lainnya benefit.
 - AHP matrix resiprokal, CR valid ≤ 0.10; tetap tangani kasus eigenvalue, zero division, dan precision.
 - Ranking TOPSIS setiap DM menggunakan **snapshot sama + bobot DM sendiri**.
-- Borda N..1 dari peringkat 1..N; 3 DM setara, peringkat Kepala BPBD hanya tie-break bila seri.
+- Revisi dosen 10 Desember 2026 (ADR-032): Borda terbobot. Kecamatan pada peringkat k dari N mendapat (N - k + 1) x V TOPSIS DM tersebut; Poin Borda = jumlah, Nilai Borda = poin / total poin. 3 DM setara, peringkat Kepala BPBD hanya tie-break bila seri. Borda tidak dihitung otomatis: Kepala BPBD menekan Hitung Borda setelah 3 penilaian terkirim, lalu mengesahkan.
 - Jangan finalisasi bila data/DM tidak lengkap; ronde lama tak boleh dimutasi.
 - Data seed fiktif diberi watermark/label SIMULASI.
 - Hasil rekomendasi bukan instruksi penyaluran otomatis.

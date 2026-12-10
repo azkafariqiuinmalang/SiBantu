@@ -1,5 +1,6 @@
 """Perhitungan deterministik untuk satu ronde penilaian."""
 
+import json
 from fractions import Fraction
 from math import isfinite, log, sqrt
 
@@ -150,19 +151,63 @@ def topsis(districts, weights):
                 identical=best == worst)
 
 
-def borda(districts, rankings):
-    codes = {item["code"] for item in districts}
-    if len(rankings) != 3 or any(len(order) != len(codes) or set(order) != codes for order in rankings):
-        raise ValueError("Borda membutuhkan tiga ranking lengkap dari ronde yang sama.")
-    positions = [{code: rank for rank, code in enumerate(order, 1)} for order in rankings]
+BORDA_METHOD = "borda-terbobot"
+POINT_TOLERANCE = 1e-9
+
+
+def weighted_borda(districts, topsis_results):
+    """Borda terbobot nilai preferensi (revisi dosen, 10 Desember 2026, ADR-032).
+
+    Kecamatan pada peringkat k dari N menerima (N - k + 1) x V, dengan V nilai preferensi
+    TOPSIS milik pengambil keputusan tersebut. Sel "Ranking k" menjumlahkan poin dari semua DM
+    yang menaruh kecamatan itu di peringkat k. Poin Borda = jumlah sel; Nilai Borda = poin dibagi
+    total poin seluruh kecamatan. topsis_results berurutan Kepala BPBD, Koordinator Lapangan,
+    Dinas Sosial; peringkat Kepala BPBD hanya memecah poin yang seri.
+    """
+    codes = [item["code"] for item in districts]
+    size = len(codes)
+    positions = []
+    for result in topsis_results:
+        rows = {row["code"]: row for row in result["rows"]}
+        if set(rows) != set(codes) or sorted(row["rank"] for row in rows.values()) != list(range(1, size + 1)):
+            positions = []
+            break
+        positions.append(rows)
+    if len(topsis_results) != 3 or len(positions) != 3 or len(set(codes)) != size:
+        raise ValueError("Borda membutuhkan tiga ranking TOPSIS lengkap dari ronde yang sama.")
     rows = []
     for item in districts:
-        code = item["code"]
-        points = [len(codes) - position[code] + 1 for position in positions]
-        rows.append(dict(code=code, name=item["name"], points=points,
-                         total=sum(points), head_rank=positions[0][code]))
-    rows.sort(key=lambda row: (-row["total"], row["head_rank"]))
-    for rank, row in enumerate(rows, 1):
+        cells = [0.0] * size
+        contributions = []
+        for position in positions:
+            source = position[item["code"]]
+            factor = size - source["rank"] + 1
+            points = factor * source["score"]
+            cells[source["rank"] - 1] += points
+            contributions.append(dict(rank=source["rank"], factor=factor, score=source["score"], points=points))
+        rows.append(dict(code=item["code"], name=item["name"], cells=cells, contributions=contributions,
+                         points=sum(cells), head_rank=positions[0][item["code"]]["rank"]))
+    total = sum(row["points"] for row in rows)
+    if not total > 0:
+        raise ValueError("Total poin Borda bernilai nol; periksa nilai preferensi TOPSIS.")
+    for row in rows:
+        row["value"] = row["points"] / total
+        row["tied"] = any(other is not row and abs(other["points"] - row["points"]) <= POINT_TOLERANCE
+                          for other in rows)
+    ordered = sorted(rows, key=lambda row: (-round(row["points"], 9), row["head_rank"]))
+    for rank, row in enumerate(ordered, 1):
         row["rank"] = rank
-        row["tied"] = sum(other["total"] == row["total"] for other in rows) > 1
-    return rows
+    return dict(method=BORDA_METHOD, factors=list(range(size, 0, -1)), rows=rows,
+                ranking=[row["code"] for row in ordered],
+                column_totals=[sum(row["cells"][index] for row in rows) for index in range(size)],
+                total=total)
+
+
+def read_group_result(raw):
+    """Hasil kelompok tersimpan. Format lama (daftar poin bulat N..1) ditandai legacy=True."""
+    if not raw:
+        return None
+    data = json.loads(raw)
+    if isinstance(data, list):
+        return dict(method="borda-poin", legacy=True, rows=data, ranking=[row["code"] for row in data])
+    return data

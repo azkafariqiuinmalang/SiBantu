@@ -50,7 +50,7 @@
       ('Pendataan wilayah', reg > 0 and reported >= reg, (reported ~ '/' ~ reg ~ ' laporan masuk') if reg else 'Belum ada kecamatan'),
       ('Verifikasi laporan', reg > 0 and counts.verified == reg, (counts.verified ~ '/' ~ reg ~ ' terverifikasi') if reg else 'Menunggu laporan'),
       ('Penilaian 3 DM', round_ready and submitted == 3, (submitted ~ '/3 aktor mengirim') if round_ready else ('Perlu ronde baru' if decision_round else 'Ronde belum dibuka')),
-      ('Rekomendasi disahkan', finalized, 'Disahkan Kepala BPBD' if finalized else ('Menunggu pengesahan' if round_ready and submitted == 3 else 'Setelah penilaian lengkap')),
+      ('Rekomendasi disahkan', finalized, 'Disahkan Kepala BPBD' if finalized else (('Menunggu pengesahan' if decision_round.borda_ready else 'Menunggu hitung Borda') if round_ready and submitted == 3 else 'Setelah penilaian lengkap')),
     ] %}
     {% set ns = namespace(current=none) %}
     {% for label, done, detail in steps %}{% if not done and ns.current is none %}{% set ns.current = loop.index0 %}{% endif %}{% endfor %}
@@ -106,7 +106,7 @@
             <select id="map-mode">
               <option value="impact" {% if affected %}selected{% endif %}>Wilayah terdampak</option>
               <option value="status" {% if not affected %}selected{% endif %}>Status pendataan</option>
-              <option value="priority" {% if not decision_round or decision_round.legacy or decision_round.submitted_count < 3 %}disabled{% endif %}>Prioritas bantuan kelompok</option>
+              <option value="priority" {% if not decision_round or decision_round.legacy or not decision_round.borda_ready %}disabled{% endif %}>Prioritas bantuan kelompok</option>
             </select>
             <label class="visually-hidden" for="regency-filter">Wilayah</label>
             <select id="regency-filter">
@@ -222,11 +222,11 @@
     <section class="panel priority-panel" aria-labelledby="priority-title">
       <div class="panel-head">
         <div><h2 id="priority-title">Daftar prioritas wilayah penerima bantuan</h2>
-          <p class="panel-sub">AHP per pengambil keputusan, lalu TOPSIS, lalu agregasi Borda. Urutan hanya tampil setelah 3/3 aktor mengirim.</p></div>
+          <p class="panel-sub">AHP per pengambil keputusan, lalu TOPSIS, lalu agregasi Borda. Urutan tampil setelah 3/3 aktor mengirim dan Kepala BPBD menekan Hitung Borda.</p></div>
         {% if round_ready %}<a class="button-link secondary" href="{{ url_for('group_results',round_id=decision_round.id) }}">Lihat rincian perhitungan</a>{% endif %}
       </div>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel prioritas wilayah terdampak"><table class="priority-table">
-        <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th><th scope="col">Kode</th><th scope="col">C1 pengungsi</th><th scope="col">Poin Borda</th><th scope="col">Status pendataan</th><th scope="col"><span class="visually-hidden">Aksi</span></th></tr></thead>
+        <thead><tr><th scope="col">Peringkat</th><th scope="col">Kecamatan</th><th scope="col">Kode</th><th scope="col">C1 pengungsi</th><th scope="col">Nilai Borda</th><th scope="col">Status pendataan</th><th scope="col"><span class="visually-hidden">Aksi</span></th></tr></thead>
         <tbody>
           {% for item in ranked + unranked %}
           <tr class="{{ 'top-rank' if item.group_rank == 1 else '' }}">
@@ -234,7 +234,7 @@
             <th scope="row">{{ item.name }}<small>{{ item.regency }}</small></th>
             <td class="mono muted">{{ item.code }}</td>
             <td class="mono">{{ '{:,.0f}'.format(item.criterion_values[0]).replace(',', '.') if item.criterion_values else 'Belum diisi' }}</td>
-            <td class="mono">{% if item.group_points is not none %}{{ item.group_points }}{% else %}<span class="muted">Menunggu {{ submitted }}/3</span>{% endif %}</td>
+            <td class="mono">{% if item.group_value is not none %}{{ '%.5f'|format(item.group_value) }}{% elif item.group_points is not none %}{{ item.group_points }} poin{% elif submitted == 3 %}<span class="muted">Menunggu hitung Borda</span>{% else %}<span class="muted">Menunggu {{ submitted }}/3</span>{% endif %}</td>
             <td><span class="status-chip {{ item.status|lower }}">{{ item.status_label }}</span></td>
             <td><button class="secondary select-district" type="button" data-code="{{ item.code }}">Lihat di peta</button></td>
           </tr>

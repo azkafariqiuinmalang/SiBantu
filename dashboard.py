@@ -4,7 +4,7 @@ from pathlib import Path
 
 from flask import abort, jsonify, render_template, request, url_for
 from auth import ROLES
-from decision_engine import CRITERIA, VERSION
+from decision_engine import CRITERIA, VERSION, read_group_result
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "malang_raya.geojson"
 STATUS_LABELS = {
@@ -55,8 +55,11 @@ def register_dashboard(app, connect):
                              "WHERE round_id=? AND submitted_at IS NOT NULL",(decision["id"],))}
                 round_info = dict(id=decision["id"],submitted_count=len(submitted),finalized=bool(decision["finalized_at"]),legacy=decision["algorithm_version"]!=VERSION,
                     actors=[dict(role=role,name=name,submitted=role in submitted) for role,name in ROLES.items()])
-                if decision["algorithm_version"]==VERSION:
-                    group = {row["code"]:row for row in json.loads(decision["group_result"] or "[]")}
+                result = read_group_result(decision["group_result"])
+                # Poin bulat versi lama pada ronde yang belum disahkan menunggu Kepala BPBD menghitung ulang.
+                if decision["algorithm_version"]==VERSION and result and (decision["finalized_at"] or not result.get("legacy")):
+                    group = {row["code"]:row for row in result["rows"]}
+                round_info["borda_ready"] = bool(group)
         by_code = {item["district_code"]: item for item in districts}
         features = []
         for original in boundaries()["features"]:
@@ -74,7 +77,8 @@ def register_dashboard(app, connect):
                               is_affected=district is not None,
                               criterion_values=values,
                               group_rank=group.get(properties["code"],{}).get("rank"),
-                              group_points=group.get(properties["code"],{}).get("total"),
+                              group_points=group.get(properties["code"],{}).get("points",group.get(properties["code"],{}).get("total")),
+                              group_value=group.get(properties["code"],{}).get("value"),
                               case_url=url_for("fieldwork_case", case_id=selected) if selected else None)
             features.append(dict(type="Feature", properties=properties, geometry=original["geometry"]))
         return cases, current, features, districts, round_info

@@ -7,9 +7,9 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, abort, g, redirect, render_template, request, session, url_for
 
-from decision_engine import CRITERIA, PAIRS, SCALE, VERSION, SUPPORTED_VERSIONS, criteria_for_version, ahp, borda, inconsistency_hints, demo_snapshot, topsis
+from decision_engine import CRITERIA, PAIRS, SCALE, VERSION, SUPPORTED_VERSIONS, criteria_for_version, ahp, inconsistency_hints, demo_snapshot, read_group_result, topsis, weighted_borda
 from fieldwork import register_fieldwork
 from auth import ROLES, register_auth, require_role
 from database import PostgresConnection, load_environment, migrate, sqlite_connection
@@ -126,12 +126,15 @@ def create_app(database=None):
         hints = []
         if preview and not preview["valid"] and all(choice in SCALE for choice in choices):
             hints = inconsistency_hints(choices)
+        group = read_group_result(record["group_result"])
+        if group and group.get("legacy") and not record["finalized_at"]:
+            group = None  # Poin bulat versi lama: Kepala BPBD menghitung ulang dengan Borda terbobot.
         token = session.setdefault("form_token", secrets.token_urlsafe(24))
         return render_template(
             "assessment.html", roles=ROLES, role=role, active=active, assessments=assessments,
             choices=choices, criteria=snapshot.get("criteria",criteria_for_version(record["algorithm_version"])), pairs=PAIRS, scale=SCALE, record=record,
             snapshot=snapshot, preview=preview, results=results, message=message, token=token,
-            group=json.loads(record["group_result"]) if record["group_result"] else [],
+            group=group,
             section=section, form_revision=form_revision, rounds=rounds, selected_round_id=record["id"],
             is_legacy=record["algorithm_version"] != VERSION, hints=hints,
         ), status
@@ -236,17 +239,37 @@ def create_app(database=None):
                 (record["id"], role, json.dumps(choices), revision + 1, submitted_at,
                  json.dumps(result) if result else None),
             )
-            if result and all(key == role or (key in assessments and assessments[key]["submitted_at"])
-                              for key in ROLES):
-                all_results = [result if key == role else json.loads(assessments[key]["result"]) for key in ROLES]
-                rankings = [[row["code"] for row in item["topsis"]["rows"]] for item in all_results]
-                db.execute("UPDATE decision_rounds SET group_result = ? WHERE id = ?",
-                           (json.dumps(borda(districts, rankings)),record["id"]))
+            # Borda tidak dihitung otomatis: Kepala BPBD menekan "Hitung Borda" (ADR-032).
         return redirect(url_for("assessment", role=role,round_id=record["id"]), code=303)
 
     @app.get("/hasil")
     def group_results():
         return show(section="results")
+
+    @app.post("/penilaian/bpbd/hitung-borda")
+    def compute_borda():
+        require_role("bpbd")
+        check_form()
+        with connect() as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            record, assessments = round_state(db)
+            if record["algorithm_version"] != VERSION:
+                abort(409,"Ronde ini merupakan arsip baca-saja dengan definisi kriteria sebelumnya.")
+            if request.form.get("round_id") != str(record["id"]):
+                abort(409,"Muat ulang halaman sebelum menghitung Borda pada ronde ini.")
+            if record["finalized_at"]:
+                abort(409,"Ronde sudah disahkan; hasil Borda tidak dihitung ulang.")
+            if not all(key in assessments and assessments[key]["submitted_at"] for key in ROLES):
+                return show(section="results", message="Borda baru dapat dihitung setelah ketiga pengambil keputusan mengirim penilaian.", status=409)
+            existing = read_group_result(record["group_result"])
+            if not existing or existing.get("legacy"):
+                districts = json.loads(record["snapshot"])["districts"]
+                result = weighted_borda(districts, [json.loads(assessments[key]["result"])["topsis"] for key in ROLES])
+                result.update(computed_at=now(), computed_by_role="bpbd")
+                db.execute("UPDATE decision_rounds SET group_result = ? WHERE id = ?", (json.dumps(result), record["id"]))
+                db.execute("INSERT INTO fieldwork_audit(actor_id,action,entity_type,entity_id,created_at) VALUES (?,?,?,?,?)",
+                           (str(g.user["id"]), "COMPUTE_BORDA", "decision_round", record["id"], result["computed_at"]))
+        return redirect(url_for("group_results",round_id=record["id"]), code=303)
 
     @app.post("/penilaian/bpbd/finalisasi")
     def finalize():
@@ -259,8 +282,9 @@ def create_app(database=None):
                 abort(409,"Ronde ini merupakan arsip baca-saja dengan definisi kriteria sebelumnya.")
             if request.form.get("round_id") != str(record["id"]):
                 abort(409,"Muat ulang halaman sebelum mengesahkan ronde ini.")
-            if not record["group_result"]:
-                return show(section="results", message="Tunggu ketiga penilaian dikirim.", status=409)
+            group = read_group_result(record["group_result"])
+            if not group or group.get("legacy"):
+                return show(section="results", message="Hitung Borda terlebih dahulu sebelum mengesahkan rekomendasi.", status=409)
             if not record["finalized_at"]:
                 db.execute("UPDATE decision_rounds SET finalized_at = ? WHERE id = ?", (now(),record["id"]))
         return redirect(url_for("group_results",round_id=record["id"]), code=303)

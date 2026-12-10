@@ -16,7 +16,7 @@ import click
 
 from dashboard import district_catalog
 from database import insert_id
-from decision_engine import PAIRS, SCALE, VERSION, ahp, borda, demo_snapshot, topsis
+from decision_engine import PAIRS, SCALE, VERSION, ahp, demo_snapshot, topsis
 from fieldwork import FIELDS, read_observations, time_field
 from rounds import open_round
 
@@ -150,18 +150,14 @@ def seed_demo_assessments(db):
         raise ValueError("Sudah ada draf atau penilaian aktor pada ronde ini; penilaian contoh tidak menimpanya.")
     districts = json.loads(record["snapshot"])["districts"]
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    results = []
     for role in ROLES:
         choices = persona_choices(DEMO_PERSONAS[role][1])
         preview = ahp(choices)
         if not preview["valid"]:
             raise ValueError(f"Persona {role} menghasilkan CR di atas 0,10.")
         result = dict(ahp=preview, topsis=topsis(districts, preview["weights"]))
-        results.append(result)
         db.execute("INSERT INTO round_assessments(round_id,role,choices,revision,submitted_at,result) VALUES (?,?,?,?,?,?)",
                    (record["id"], role, json.dumps(choices), 1, now, json.dumps(result)))
-    rankings = [[row["code"] for row in result["topsis"]["rows"]] for result in results]
-    db.execute("UPDATE decision_rounds SET group_result=? WHERE id=?", (json.dumps(borda(districts, rankings)), record["id"]))
     db.execute("INSERT INTO fieldwork_audit(actor_id,action,entity_type,entity_id,created_at) VALUES ('simulation','SEED_DEMO_ASSESSMENTS','decision_round',?,?)",
                (record["id"], now))
     return record["id"], True
@@ -179,7 +175,7 @@ def register_simulation(app,connect):
 
     @app.cli.command("seed-demo-assessments")
     def seed_demo_command():
-        """Isi penilaian CONTOH tiga aktor untuk kasus SIMULASI (demo); tidak menimpa dan tidak mengesahkan."""
+        """Isi penilaian CONTOH tiga aktor untuk kasus SIMULASI (demo); tidak menimpa, tidak menghitung Borda, tidak mengesahkan."""
         try:
             with connect() as db, db:
                 db.execute("BEGIN IMMEDIATE")
@@ -187,6 +183,6 @@ def register_simulation(app,connect):
         except ValueError as error:
             raise click.ClickException(str(error)) from None
         if created:
-            click.echo(f"Penilaian contoh tiga aktor disimpan pada ronde {round_id}. Hasil Borda tersedia; pengesahan tetap oleh Kepala BPBD.")
+            click.echo(f"Penilaian contoh tiga aktor disimpan pada ronde {round_id}. Kepala BPBD menekan Hitung Borda lalu mengesahkan di Hasil kelompok.")
         else:
             click.echo(f"Ronde {round_id} sudah berisi tiga penilaian; tidak ada yang diubah.")

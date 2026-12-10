@@ -26,7 +26,7 @@ Lihat `PROJECT_CONTEXT.md`, `docs/WORKFLOWS.md`.
 | F07 | Snapshot/assessment round | Lock himpunan kecamatan, kriteria, nilai; jika revisi penting, buat ronde baru, jangan diam-diam mengubah ranking lama |
 | F08 | AHP per DM | 15 pasangan untuk 6 kriteria; input skala Saaty 1–9 + resiprokal; matrix diagonal 1, resiprokal otomatis; CR ≤ 0.10 untuk submit |
 | F09 | TOPSIS per DM | Ranking individual dari snapshot yang sama dengan bobot AHP masing-masing; tampilkan nilai preferensi dan rincian hitung |
-| F10 | Borda grup | Saat ketiga DM valid, terbit ranking dengan poin 5,4,3,2,1 untuk 5 alternatif, generalisasikan N..1 untuk N alternatif; seri diselesaikan berdasar posisi pada ranking DM Kepala BPBD |
+| F10 | Borda grup | Revisi 10 Desember 2026 (ADR-032): setelah ketiga DM valid, Kepala BPBD menekan Hitung Borda. Kecamatan pada peringkat k dari N mendapat (N − k + 1) × V TOPSIS; tabel Ranking 1..N, Poin Borda, Nilai Borda (poin / total), Rank; seri diselesaikan berdasar posisi pada ranking DM Kepala BPBD |
 | F11 | Finalisasi | Kepala BPBD mengesahkan rekomendasi; hasil menjadi read-only dan ada timestamp |
 | F12 | Dashboard audit | Status per role/per kecamatan/per DM; hasil lengkap dan data sumber dapat dilihat pengguna berwenang |
 | F13 | Peta dashboard Malang Raya | Poligon 41 kecamatan, filter kejadian/wilayah, pemilihan kecamatan dan legenda status; data bersumber dari pendataan, tanpa skor/hazard buatan |

@@ -50,7 +50,7 @@ Data kondisi wilayah dicatat Koordinator Lapangan dan diverifikasi Kepala BPBD. 
 | **Verifikasi** | Setujui atau tolak laporan dengan alasan; perbaikan disimpan sebagai versi baru |
 | **Ronde terkunci** | Snapshot data terverifikasi per ronde; ronde lama menjadi arsip baca-saja |
 | **Penilaian AHP** | 15 perbandingan bertahap, langkah urutkan kriteria, perkiraan dari jawaban sebelumnya, dan saran pasangan penyebab CR tinggi; ditolak bila CR > 0,10 |
-| **Hasil kelompok** | TOPSIS per pengambil keputusan, agregasi Borda, kartu prioritas 1, batang poin, pengesahan oleh Kepala BPBD |
+| **Hasil kelompok** | TOPSIS per pengambil keputusan, tombol Hitung Borda untuk Kepala BPBD, tabel perhitungan Borda terbobot, kartu prioritas 1, pengesahan oleh Kepala BPBD |
 | **Dashboard** | Stepper alur keputusan, peta 41 kecamatan (terdampak, status pendataan, prioritas kelompok), progres tiga penilai |
 | **Audit** | Riwayat akun, aktivitas pendataan, dan input penilaian tersimpan sehingga hasil dapat dihitung ulang |
 
@@ -75,7 +75,7 @@ flowchart LR
 
 1. **AHP**: setiap pengambil keputusan membandingkan 15 pasangan kriteria dengan skala Saaty. Bobot berasal dari eigenvector; penilaian diterima bila `CR = CI / RI ≤ 0,10` (RI = 1,24 untuk n = 6).
 2. **TOPSIS**: snapshot yang sama dinormalisasi, diberi bobot milik masing-masing penilai, lalu diurutkan dengan nilai preferensi `V = D⁻ / (D⁺ + D⁻)`.
-3. **Borda**: peringkat 1 sampai N mendapat N sampai 1 poin; poin ketiga penilai dijumlahkan dengan bobot setara. Bila seri, peringkat Kepala BPBD menjadi pemecah seri.
+3. **Borda terbobot**: kecamatan pada peringkat k dari N mendapat `(N − k + 1) × V` dari setiap penilai. Poin Borda adalah jumlahnya, dan Nilai Borda = poin ÷ total poin. Bila seri, peringkat Kepala BPBD menjadi pemecah seri. Borda dihitung saat Kepala BPBD menekan **Hitung Borda**, lalu tabel rinciannya (Ranking 1 sampai N, Poin Borda, Nilai Borda, Rank) tampil di Hasil kelompok.
 
 Rincian rumus dan kasus khusus: [`docs/DECISION_ENGINE.md`](docs/DECISION_ENGINE.md).
 
@@ -186,13 +186,13 @@ Kasus **`GB-SIM-MLG-001`** memuat empat kecamatan di Malang Selatan dengan data 
 
 Perintah `seed-demo-assessments` mengisi penilaian **contoh** dengan tiga persona: Kepala BPBD menekankan jumlah pengungsi, Koordinator menekankan kerusakan hunian dan layanan dasar, Dinas Sosial menekankan kelompok rentan. Seluruh CR ≤ 0,10. Perintah ini hanya berlaku untuk kasus SIMULASI, menolak menimpa draf atau penilaian yang sudah ada, dan tidak mengesahkan rekomendasi ([ADR-029](DECISIONS.md)).
 
-Di basis data Supabase proyek ini, ronde 3 sudah berisi penilaian contoh tersebut. Hasil Borda: **1. Sumbermanjing Wetan**, 2. Tirtoyudo, 3. Dampit, 4. Gedangan. Pengesahan oleh Kepala BPBD sengaja dibiarkan untuk didemokan.
+Perintah ini tidak menghitung Borda. Setelah ketiga penilaian terkirim, Kepala BPBD menekan **Hitung Borda**. Dengan penilaian contoh, hasilnya: **1. Sumbermanjing Wetan** (Nilai Borda 0,34583), 2. Tirtoyudo (0,34383), 3. Dampit (0,20525), 4. Gedangan (0,10509).
 
 **Skenario demo singkat**
 
-1. Masuk sebagai Kepala BPBD dan buka **Ringkasan operasi**. Stepper menunjukkan tahap *Menunggu pengesahan*.
-2. Pilih tampilan peta **Prioritas bantuan kelompok** untuk melihat urutan di peta.
-3. Buka **Hasil kelompok** untuk melihat kartu prioritas 1, poin Borda, dan rincian TOPSIS setiap penilai.
+1. Masuk sebagai Kepala BPBD dan buka **Ringkasan operasi**. Stepper menunjukkan tahap *Menunggu hitung Borda*.
+2. Buka **Hasil kelompok**, periksa rincian TOPSIS setiap penilai, lalu klik **Hitung Borda**. Tabel perhitungan Borda dan kartu prioritas 1 muncul.
+3. Kembali ke peta dan pilih tampilan **Prioritas bantuan kelompok** untuk melihat urutan di peta.
 4. Klik **Sahkan sebagai Kepala BPBD**.
 
 ## Deploy ke Vercel
@@ -219,7 +219,7 @@ python -m unittest discover -s tests -v
 node --test tests/ahp_form.test.cjs
 ```
 
-Cakupan pengujian meliputi autentikasi dan pencabutan sesi, pengelolaan akun, migrasi dan preservasi ronde arsip, pendataan dan verifikasi, validasi C6, AHP pada seluruh skala Saaty beserta saran konsistensi, TOPSIS dengan kriteria cost, Borda dan aturan seri, penilaian contoh simulasi, persyaratan lingkungan Vercel, serta logo dan favicon. Pengujian memakai SQLite sementara dan tidak menyentuh Supabase. Tampilan diperiksa di browser pada lebar 1440 dan 375 piksel.
+Cakupan pengujian meliputi autentikasi dan pencabutan sesi, pengelolaan akun, migrasi dan preservasi ronde arsip, pendataan dan verifikasi, validasi C6, AHP pada seluruh skala Saaty beserta saran konsistensi, TOPSIS dengan kriteria cost, Borda terbobot dengan tombol Hitung Borda dan aturan seri, penilaian contoh simulasi, persyaratan lingkungan Vercel, serta logo dan favicon. Pengujian memakai SQLite sementara dan tidak menyentuh Supabase. Tampilan diperiksa di browser pada lebar 1440 dan 375 piksel.
 
 ## Keamanan dan privasi
 

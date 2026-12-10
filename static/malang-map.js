@@ -260,7 +260,8 @@ function choose(code) {
     if (activeRound && feature.is_affected) {
       const ranking = document.createElement("p");
       ranking.textContent = activeRound.legacy ? "Perbarui C6 pada laporan untuk membuka ronde penilaian terbaru." : feature.group_rank
-        ? `Prioritas kelompok #${feature.group_rank}, ${feature.group_points} poin, ronde ${activeRound.id}`
+        ? `Prioritas kelompok #${feature.group_rank}, ` + (feature.group_value == null ? `${feature.group_points} poin` : `nilai Borda ${feature.group_value.toFixed(5)}`) + `, ronde ${activeRound.id}`
+        : activeRound.submitted_count === 3 ? "Penilaian lengkap. Menunggu Kepala BPBD menekan Hitung Borda."
         : `Menunggu penilaian lengkap: ${activeRound.submitted_count}/3 aktor sudah mengirim`;
       detail.append(ranking);
     }

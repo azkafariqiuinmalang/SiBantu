@@ -26,7 +26,7 @@ flowchart TD
   K -- Ya --> L[TOPSIS per DM]
   L --> M{3 ranking lengkap?}
   M -- Tidak --> J
-  M -- Ya --> N[Borda agregasi]
+  M -- Ya --> N[Kepala BPBD menekan Hitung Borda: Borda terbobot]
   N --> O[Finalisasi rekomendasi oleh Kepala BPBD]
 ```
 

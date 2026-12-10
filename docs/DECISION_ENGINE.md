@@ -26,10 +26,21 @@ Data `X` sama untuk 3 DM; hanya `w_DM` yang berbeda. Untuk setiap kriteria j:
 
 **Penting:** Tipe cost pada C5 hanya memengaruhi solusi ideal TOPSIS, jangan membuat data negatif atau mengubah arah pada normalisasi.
 
-## 3. Borda kelompok
-Input tiga ranking individual yang mencakup **semua** alternatif tepat sekali. Untuk `m` alternatif, poin alternatif pada DM k = `m - rank_ik + 1`, rank dimulai 1. Total `B_i = sum_{k=1..3}(m-rank_ik+1)`. Urut descending total.
+## 3. Borda kelompok (terbobot nilai preferensi, ADR-032)
+Input tiga hasil TOPSIS (Kepala BPBD, Koordinator Lapangan, Dinas Sosial) yang mencakup **semua** alternatif tepat sekali, masing-masing dengan peringkat `rank_ik` dan nilai preferensi `V_ik`. Untuk `m` alternatif:
 
-**Tie-break:** jika poin total sama, dahulukan alternatif dengan ranking **lebih tinggi pada DM Kepala BPBD** (DM1). Jika masih setara secara numerik (harusnya tak mungkin dengan ranking unik), gunakan kode alternatif sebagai pengurutan deterministic dan tandai seri. Semua DM memiliki **bobot voting setara**, bukan weighted Borda.
+- Poin dari DM k: `p_ik = (m - rank_ik + 1) × V_ik` (peringkat 1 dikali m, peringkat terakhir dikali 1).
+- Sel tabel *Ranking r (×(m - r + 1))* untuk alternatif i = jumlah `p_ik` dari DM yang memberi peringkat r.
+- **Poin Borda** `B_i = Σ_k p_ik`; **Nilai Borda** `NB_i = B_i / Σ_j B_j` (jumlah seluruh nilai = 1).
+- Urut descending `B_i`. Total poin nol ditolak sebagai error eksplisit.
+
+**Tie-break:** jika poin sama (selisih ≤ 1e-9), dahulukan alternatif dengan ranking **lebih tinggi pada DM Kepala BPBD** (DM1) dan tandai seri. Ketiga DM tetap setara; bobot pada Borda berasal dari posisi peringkat dan nilai V, bukan dari jabatan.
+
+**Pemicu:** Borda tidak dihitung otomatis saat penilaian ketiga dikirim. Kepala BPBD menekan **Hitung Borda** (`POST /penilaian/bpbd/hitung-borda`) setelah tiga penilaian terkirim; hasil (sel, kontribusi tiap DM, total kolom, total, waktu) disimpan di `decision_rounds.group_result` dengan `method = "borda-terbobot"` dan dicatat `COMPUTE_BORDA`. Pengesahan ditolak sebelum hasil ini ada.
+
+**Contoh hitung manual (m = 3):** DM1 A(0,8) B(0,5) C(0,2); DM2 B(0,7) A(0,6) C(0,1); DM3 C(0,9) A(0,4) B(0,3). A = 3×0,8 + 2×0,6 + 2×0,4 = 4,4; B = 2×0,5 + 3×0,7 + 1×0,3 = 3,4; C = 1×0,2 + 1×0,1 + 3×0,9 = 3,0; total 10,8; Nilai Borda A 0,40741, B 0,31481, C 0,27778.
+
+**Riwayat:** sebelum 10 Desember 2026 Borda memakai poin bulat `m - rank + 1` (ADR-008). Format lama tersimpan sebagai daftar; ronde lama yang sudah disahkan ditampilkan apa adanya.
 
 ## 4. Input validity / audit
 - Semua alternatif harus memiliki semua kriteria, sumber, dan verifikasi pada satu timestamp snapshot.

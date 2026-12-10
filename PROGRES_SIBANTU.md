@@ -1,5 +1,14 @@
 # Progres Pengembangan SiBantu
 
+## Revisi Borda dari dosen (10 Desember 2026, ADR-032)
+
+- Borda menjadi **terbobot nilai preferensi**: kecamatan pada peringkat k dari N mendapat (N − k + 1) × V TOPSIS milik tiap pengambil keputusan. Poin Borda adalah jumlahnya, Nilai Borda = poin ÷ total poin.
+- Halaman Hasil kelompok menampilkan tabel seperti contoh dosen: Alternatif, Ranking 1 (×4) … Ranking 4 (×1), Poin Borda, Nilai Borda, Rank, baris TOTAL, serta rincian asal tiap poin.
+- Borda tidak lagi dihitung otomatis. Setelah tiga penilaian terkirim, Kepala BPBD menekan **Hitung Borda**; peran lain melihat status menunggu. Pengesahan ditolak sebelum Borda dihitung. Aksi dicatat `COMPUTE_BORDA` di fieldwork_audit.
+- Seed `seed-demo-assessments` hanya mengisi penilaian contoh, tanpa Borda. Dashboard, peta, dan stepper menampilkan tahap *Menunggu hitung Borda*.
+- Data ronde 3 di Supabase: Sumbermanjing Wetan 0,34583, Tirtoyudo 0,34383, Dampit 0,20525, Gedangan 0,10509. Urutan sama dengan tabel dosen; selisih di desimal keempat karena bobot AHP pada lembar Excel berbeda sedikit dari bobot eigenvector aplikasi.
+- Pengujian: 42 tes Python (termasuk hitung manual Borda terbobot, seri, tombol khusus Kepala BPBD, pengesahan sebelum Borda, hasil lama dihitung ulang) dan 7 tes JS lulus.
+
 **Pembaruan terakhir:** 25 November 2026.
 
 ## Redesain visual "Lembar Survei" (25 November 2026)

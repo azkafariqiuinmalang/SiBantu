@@ -46,7 +46,7 @@ Stamp, kritik pra-rilis, dan waiver ada di baris pertama `static/theme.css`. Slo
 - **Alur keputusan** (`.flow`, dashboard): lima tahap (kejadian terdaftar, pendataan, verifikasi, penilaian 3 DM, rekomendasi disahkan). Status tiap tahap dihitung dari data kejadian; tahap pertama yang belum selesai diberi `aria-current="step"`. Garis atas petrol = selesai, tinta = tahap saat ini, abu = belum. Di bawah 64rem berubah menjadi daftar vertikal bergaris kiri.
 - **Meter aktor** (`.actor-meter`): tiga segmen, hijau untuk aktor yang sudah mengirim; dekoratif (`aria-hidden`) karena teks n/3 dan daftar aktor tetap ada.
 - **Kartu putusan** (`.verdict`, Hasil kelompok): nama kecamatan prioritas 1, total poin dari maksimum 3 × N, dan jumlah DM yang menempatkannya di peringkat 1. Satu-satunya kartu berbayangan di halaman itu.
-- **Batang poin Borda** (`.points`): panjang = total / (3 × N); angka total selalu tampil di sampingnya, jadi warna bukan satu-satunya penanda.
+- **Tabel perhitungan Borda** (`.borda-detail`, ADR-032): kolom Ranking 1 (×N) … Ranking N (×1), Poin Borda, Nilai Borda, Rank; angka mono 5 desimal rata kanan, baris peringkat 1 berlatar `--accent-soft`, baris TOTAL tebal dengan garis tinta di atas. Asal tiap poin ada di `<details>` di bawahnya. Tombol **Hitung Borda** hanya untuk Kepala BPBD.
 - **Tabel angka**: kolom numerik rata kanan (`.num`), angka mono tabular, baris peringkat 1 berlatar `--accent-soft`.
 
 ## Tema gelap (1 Desember 2026, ADR-031)
